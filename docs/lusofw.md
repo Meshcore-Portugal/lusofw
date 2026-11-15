@@ -79,6 +79,8 @@ The cap never exceeds the board's `LORA_TX_POWER`. Boards with an external PA su
 
 Running `set tx`, `set af` or `set dutycycle` sets a `radio_manual` latch. From then on AutoRegions leaves power and duty cycle alone.
 
+With `LUSOFW_DUTY_WINDOW` (on by default), the duty-cycle limit applies over a sliding 1 h window of 61 one-minute slots of measured airtime. The node transmits only when a full-MTU packet still fits in the last hour's allowance. Upstream uses a token bucket that starts full, so any hour could carry about twice the limit. `set dutycycle` accepts 10-100%, because `af` is clamped to 0-9 on load.
+
 ## Smart adverts
 
 Build flag: `LUSOFW_SMART_ADVERTS`. Code: `src/lusofw/SmartAdverts.h`.
