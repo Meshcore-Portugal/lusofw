@@ -136,6 +136,10 @@ int RadioLibWrapper::recvRaw(uint8_t* bytes, int sz) {
         MESH_DEBUG_PRINTLN("RadioLibWrapper: error: readData(%d)", err);
         len = 0;
         n_recv_errors++;
+      } else if (!lastRxHasCRC()) {   // damaged header cleared the CRC flag: payload went unchecked
+        MESH_DEBUG_PRINTLN("RadioLibWrapper: drop: header has no CRC (len=%d)", len);
+        len = 0;
+        n_recv_errors++;
       } else {
       //  Serial.print("  readData() -> "); Serial.println(len);
         n_recv++;

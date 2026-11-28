@@ -2,6 +2,7 @@
 
 #include "CustomLR1110.h"
 #include "RadioLibWrappers.h"
+#include <lusofw/PacketFilter.h>
 #include "LR11x0Reset.h"
 
 class CustomLR1110Wrapper : public RadioLibWrapper {
@@ -40,6 +41,9 @@ public:
 
   float getLastRSSI() const override { return ((CustomLR1110 *)_radio)->getRSSI(); }
   float getLastSNR() const override { return ((CustomLR1110 *)_radio)->getSNR(); }
+#if defined(LUSOFW_PACKET_FILTER)
+  bool lastRxHasCRC() override { return PacketFilter::headerHasCRC((CustomLR1110 *)_radio); }
+#endif
 
   uint8_t getSpreadingFactor() const override { return ((CustomLR1110 *)_radio)->getSpreadingFactor(); }
   
