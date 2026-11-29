@@ -77,9 +77,7 @@ When the node is located in Europe, AutoRegions also sets TX power and duty cycl
 
 The cap never exceeds the board's `LORA_TX_POWER`. Boards with an external PA subtract its gain first (`LUSOFW_TX_PA_GAIN`, 10 dB on the LilyGo T-Beam 1W). Duty cycle is set to 10% (`af 9`). Outside Europe, or with no location, the board default power and `af 1` (50%) apply.
 
-Running `set tx`, `set af` or `set dutycycle` sets a `radio_manual` latch. From then on AutoRegions leaves power and duty cycle alone.
-
-With `LUSOFW_DUTY_WINDOW` (on by default), the duty-cycle limit applies over a sliding 1 h window of 61 one-minute slots of measured airtime. The node transmits only when a full-MTU packet still fits in the last hour's allowance. Upstream uses a token bucket that starts full, so any hour could carry about twice the limit. `set dutycycle` accepts 10-100%, because `af` is clamped to 0-9 on load.
+Running `set tx`, `set af` or `set dutycycle` sets a `radio_manual` latch. From then on AutoRegions leaves power and duty cycle alone. The [duty-cycle window](#duty-cycle-window) enforces the limit.
 
 ## Smart adverts
 
@@ -137,6 +135,18 @@ These apply to every firmware type, since they live in `src/`.
 - After a busy channel the retry delay is a random value from 120 to 360 ms. Upstream picks 120, 240 or 360 ms, which can keep nearby nodes in lock-step.
 
 The packet pool also ignores null packets and logs a possible double free.
+
+## Duty-cycle window
+
+Build flag: `LUSOFW_DUTY_WINDOW`. Code: `src/lusofw/DutyCycleWindow.h`. Applies to every firmware type.
+
+Upstream limits airtime with a token bucket that starts full and refills at the duty rate. Any hour can then carry the full bucket plus an hour of refill, about twice the limit. On a T114 with `set dutycycle 10` and traffic above the limit, an SDR measured 721 s of airtime in one hour (20%).
+
+lusofw records measured airtime in 61 one-minute slots. The dispatcher sends a packet only if a full-MTU packet still fits in the allowance for the last hour (`3600 s / (1 + af)`). In the same test the highest hour was 358 s (10%).
+
+A node can still spend the whole hour's allowance in one burst. It then stays silent until the oldest slots expire, up to 60 minutes, and the dispatcher drops queued packets older than 60 s. In the test the node transmitted for 7.7 minutes and was then silent for 53. `af 0` (100%) disables the check.
+
+`set dutycycle` accepts 10-100%. The firmware clamps `af` to 0-9 on load, so lower values reverted to 10% on reboot.
 
 ## Neighbours
 

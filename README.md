@@ -48,7 +48,7 @@ Hardware listen-before-talk (`cad`) is off in both firmwares. The RS232 and ESP-
 | [Mobile repeater filter](docs/lusofw.md#mobile-repeater-filter) | Does not relay flood adverts from repeater keys starting `0x01` | repeater |
 | [Network time](docs/lusofw.md#network-time) | Sets the clock from a trusted, replay-protected timekeeper | repeater |
 | [Repeater tiers](docs/lusofw.md#repeater-tiers) | `set tier 0-3` sets the three delay factors for the site | repeater |
-| [Duty-cycle window](docs/lusofw.md#radio-regulation) | Limits airtime over a sliding 1 h window of 1-minute slots instead of upstream's token bucket; `set dutycycle` accepts 10-100% | all |
+| [Duty-cycle window](docs/lusofw.md#duty-cycle-window) | Airtime in any 1 h window stays within the duty cycle; upstream allowed about twice the limit. `set dutycycle` accepts 10-100% | all |
 | [TX queue expiry](docs/lusofw.md#core-packet-handling) | Drops packets queued longer than 60 s | all |
 | [CAD retry jitter](docs/lusofw.md#core-packet-handling) | Busy-channel retry is random 120 to 360 ms instead of 3 fixed steps | all |
 | [Advert location fallback](docs/lusofw.md#location-in-adverts) | With the `share` policy and no GPS fix, adverts use the `set lat` / `set lon` position instead of 0,0 | repeater, room, sensor |
