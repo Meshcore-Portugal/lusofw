@@ -2,6 +2,7 @@
 
 #include "CustomSX1276.h"
 #include "RadioLibWrappers.h"
+#include <lusofw/PacketFilter.h>
 
 #ifndef USE_SX1276
 #define USE_SX1276
@@ -27,6 +28,9 @@ public:
   }
   float getLastRSSI() const override { return ((CustomSX1276 *)_radio)->getRSSI(); }
   float getLastSNR() const override { return ((CustomSX1276 *)_radio)->getSNR(); }
+#if defined(LUSOFW_PACKET_FILTER)
+  bool lastRxHasCRC() override { return PacketFilter::headerHasCRC((CustomSX1276 *)_radio); }
+#endif
 
   float packetScore(float snr, int packet_len) override {
     int sf = ((CustomSX1276 *)_radio)->spreadingFactor;

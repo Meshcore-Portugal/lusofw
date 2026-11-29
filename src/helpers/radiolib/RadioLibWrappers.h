@@ -72,6 +72,7 @@ public:
 
   virtual float getLastRSSI() const override;
   virtual float getLastSNR() const override;
+  virtual bool lastRxHasCRC() { return true; }   // LUSOFW_PACKET_FILTER: received LoRa header's CRC flag
 
   float packetScore(float snr, int packet_len) override { return packetScoreInt(snr, 10, packet_len); }  // assume sf=10
 
