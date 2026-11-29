@@ -12,7 +12,8 @@ main@81dbae592ffad40b4212bc0b37e82b38da08f4bc
 - NRF52: A flag de build `LUSOFW_OTA_DIRECT` está activa em todas as placas nRF52. Com um bootloader cuja versão começa por `gdfu-`, `start ota` reinicia directamente para o bootloader em vez de iniciar o serviço BLE DFU. A resposta é `OK: 0x<target_id>`, o identificador que o bootloader anuncia, ou seja, os 32 bits inferiores do endereço BLE. Com qualquer outro bootloader, mantém-se o comportamento anterior.
 
 ### Correções
-
+- DUTY CYCLE: Com a flag de build `LUSOFW_DUTY_WINDOW` (activa por omissão), o limite de duty cycle passa a usar uma janela deslizante de 1 h com slots de 1 min, em vez do token bucket. O token bucket permitia até ~2× o limite em qualquer hora e cada envio podia exceder o orçamento. Num T114 com `set dutycycle 10`, o SDR mediu 721 s de emissão numa hora (20%) com o token bucket e 358 s (10%) com a janela. Depois de gastar o limite da hora, o nó fica em silêncio até expirarem os slots mais antigos (até 60 min).
+- CLI: `set dutycycle` aceita apenas 10-100%. No reinício, o firmware limitava sem aviso os valores abaixo de 10% a 10% (`af` 9). A 1%, os pacotes expiravam na fila (60 s) antes de poderem ser enviados.
 - REPETIDOR: Numa instalação nova, o tier 3 é aplicado depois da migração de predefinições. Antes, a migração de 2026.7.1 repunha os atrasos do upstream e o `get tier` reportava `3` com valores errados. Os nós já afectados devem correr `set tier 3` (ou o tier correcto) uma vez.
 - CLIENTE: A migração de `int.thresh` de `0` para `auto` corre apenas uma vez (flag `int_thr_mig` nos prefs). Antes corria em cada arranque e um `0` explícito nunca ficava guardado.
 - CLIENTE: Repostos os hashes de caminho de 2 bytes (`path_hash_mode=1`) como predefinição em instalações novas, conforme anunciado na 2026.7.1. A predefinição perdeu-se na reescrita dos prefs do companion. Os companions com prefs guardados mantêm o valor actual.
