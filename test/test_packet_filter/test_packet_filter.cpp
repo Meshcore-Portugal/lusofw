@@ -20,7 +20,7 @@ mesh::Packet make(uint8_t type, int payload_len) {
 struct FakeRadio {
   bool crc; int16_t rc;
   int16_t getLoRaRxHeaderInfo(uint8_t*, bool* hasCRC) {
-    if (rc == 0) *hasCRC = crc;
+    *hasCRC = crc;  // a failing driver may still have written the out-param
     return rc;
   }
 };
@@ -71,10 +71,10 @@ TEST(PacketFilter, FieldLogFrameDropped) {
 }
 
 TEST(PacketFilter, HeaderCRCFlag) {
-  FakeRadio on{true, 0}, off{false, 0}, implicit{false, -20};
+  FakeRadio on{true, 0}, off{false, 0}, err{true, -20};
   EXPECT_TRUE(PacketFilter::headerHasCRC(&on));
   EXPECT_FALSE(PacketFilter::headerHasCRC(&off));
-  EXPECT_TRUE(PacketFilter::headerHasCRC(&implicit));   // API error: no-op, keep the frame
+  EXPECT_FALSE(PacketFilter::headerHasCRC(&err));  // error wins even if crc was set
 }
 
 }  // namespace
