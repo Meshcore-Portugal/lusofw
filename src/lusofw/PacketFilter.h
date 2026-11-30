@@ -27,11 +27,12 @@
 namespace PacketFilter {
   // RadioLib's getLoRaRxHeaderInfo() lives on each chip class, not on
   // PhysicalLayer, so each wrapper calls this with its concrete radio type.
-  // On error (implicit header mode) crc stays true: the filter is a no-op.
+  // Fail closed: a frame is accepted only when the driver reports success
+  // (RADIOLIB_ERR_NONE == 0) and the header carries the CRC flag. MeshCore
+  // always runs explicit headers, so RADIOLIB_ERR_WRONG_MODEM never fires.
   template <class R> bool headerHasCRC(R* radio) {
-    bool crc = true;
-    radio->getLoRaRxHeaderInfo(nullptr, &crc);
-    return crc;
+    bool crc = false;
+    return radio->getLoRaRxHeaderInfo(nullptr, &crc) == 0 && crc;
   }
 
   // true for non-encrypted payload types and for block-aligned ciphertext.
