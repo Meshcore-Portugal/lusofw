@@ -161,7 +161,7 @@ With the `share` policy, adverts carry the GPS position. If there is no GPS fix 
 
 - Default node name is `lusofw-<version>` for repeater, room server and sensor, instead of `repeater`, `Test BBS` and `sensor`. Per-variant names are removed with `build_unflags`.
 - `ENABLE_ADVERT_ON_BOOT` is off: repeaters, room servers and sensors do not advertise on boot.
-- GPS is removed from most variants. ThinkNode M4 builds keep it, as do the Heltec T114, SenseCAP Solar P1, Wio Tracker L1, ThinkNode M8 and Muzi Base superIO companion builds.
+- GPS is removed from most variants. ThinkNode M4 builds keep it, as do the Heltec T114, SenseCAP MeshTracker X1, SenseCAP Solar P1, Seeed T1000-E, Wio Tracker L1, ThinkNode M8 and Muzi Base superIO companion builds.
 - Sensor drivers are cut to AHTx0, BME280, BMP280 and INA3221. SHTC3 is added on RAK4631 and RAK3112 (RAK1901). Upstream also builds SHT4x, LPS22HB, INA219, INA226, INA260, MLX90614, VL53L0X, BME680 and BMP085.
 - Extra build targets: Heltec V4 RS232 bridge, Heltec V4 R8 ESP-NOW bridge, SenseCap Solar RS232 bridge. The bridges themselves are upstream code.
 - `MESH_DEBUG` and `LUSOFW_RADIO_DEBUG` are on in `platformio.ini`. Release builds strip them with `DISABLE_DEBUG=1`.
