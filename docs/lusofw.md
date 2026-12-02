@@ -26,7 +26,7 @@ These are one-shot migrations. They run once, when upgrading from an older versi
 
 | From version older than | Change |
 |---|---|
-| 2026.7.1 | `af` set to `1.0`. `txdelay` 0.5, `rxdelay` 0.0, `direct.txdelay` 0.3. |
+| 2026.7.1 | `af` set to `1.0`. `txdelay` 0.5, `rxdelay` 0.0, `direct.txdelay` 0.3. On a node with no stored tier, [tier 3](#repeater-tiers) then replaces these three with 0.3 / 3.0 / 0.1. |
 | 2026.9.1-rc4 | `radio_manual` latch inferred: set if `af` is not 1.0 or `tx` is not the board default. |
 | 2026.9.1 | `cad` turned off. `int.thresh` set to `auto` (255) if it was `0`. RX boosted gain turned on (SX1262/SX1268). The legacy `#portugal` region is removed. |
 
@@ -161,7 +161,7 @@ With the `share` policy, adverts carry the GPS position. If there is no GPS fix 
 
 - Default node name is `lusofw-<version>` for repeater, room server and sensor, instead of `repeater`, `Test BBS` and `sensor`. Per-variant names are removed with `build_unflags`.
 - `ENABLE_ADVERT_ON_BOOT` is off: repeaters, room servers and sensors do not advertise on boot.
-- GPS is removed from most variants. ThinkNode M4 builds keep it, as do the Heltec T1, Heltec T114, ThinkNode M8 and Muzi Base superIO companion builds.
+- GPS is removed from most variants. ThinkNode M4 builds keep it, as do the Heltec T114, SenseCAP Solar P1, Wio Tracker L1, ThinkNode M8 and Muzi Base superIO companion builds.
 - Sensor drivers are cut to AHTx0, BME280, BMP280 and INA3221. SHTC3 is added on RAK4631 and RAK3112 (RAK1901). Upstream also builds SHT4x, LPS22HB, INA219, INA226, INA260, MLX90614, VL53L0X, BME680 and BMP085.
 - Extra build targets: Heltec V4 RS232 bridge, Heltec V4 R8 ESP-NOW bridge, SenseCap Solar RS232 bridge. The bridges themselves are upstream code.
 - `MESH_DEBUG` and `LUSOFW_RADIO_DEBUG` are on in `platformio.ini`. Release builds strip them with `DISABLE_DEBUG=1`.
