@@ -31,7 +31,7 @@ Based on MeshCore v1.18.0. Values are for the repeater unless the "Applies to" c
 | [`txdelay` / `rxdelay` / `direct.txdelay`](docs/lusofw.md#repeater-tiers) | 0.5 / 0.0 / 0.3 | tier 3: 0.3 / 3.0 / 0.1 for nodes with no stored tier | repeater | once |
 | [Node name](docs/lusofw.md#build-changes) | `repeater`, `Test BBS`, `sensor` | `lusofw-<version>` | repeater, room, sensor | build |
 | [Advert on boot](docs/lusofw.md#build-changes) | on | off | repeater, room, sensor | build |
-| [GPS](docs/lusofw.md#build-changes) | built into many variants | removed from most variants; kept on ThinkNode M4 and on the Heltec T1, Heltec T114, ThinkNode M8 and Muzi Base superIO companions | all | build |
+| [GPS](docs/lusofw.md#build-changes) | built into many variants | removed from most variants; kept on ThinkNode M4 and on the Heltec T114, SenseCAP MeshTracker X1, SenseCAP Solar P1, Seeed T1000-E, Wio Tracker L1, ThinkNode M8 and Muzi Base superIO companions | all | build |
 | [Sensor drivers](docs/lusofw.md#build-changes) | 14 | AHTx0, BME280, BMP280, INA3221 (+SHTC3 on RAK) | all | build |
 
 "Every upgrade" means the value is reset on each firmware version change and anything you set by hand is lost. "Once" means a one-shot migration; your later changes stick. See [defaults migration](docs/lusofw.md#defaults-migration).
