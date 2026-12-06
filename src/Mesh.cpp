@@ -47,6 +47,14 @@ void Mesh::onPacketExpired(Packet* pkt) {
 }
 
 DispatcherAction Mesh::onRecvPacket(Packet* pkt) {
+  // Transit packets may never be decrypted locally. Validate before direct
+  // forwarding, flood filtering, deduplication, or any payload access.
+  if (!pkt->hasValidEncryptedPayloadLength()) {
+    MESH_DEBUG_PRINTLN("%s Mesh::onRecvPacket(): invalid encrypted payload length (type=%u, payload_len=%u)",
+                      getLogDateTime(), (unsigned)pkt->getPayloadType(), (unsigned)pkt->payload_len);
+    return ACTION_RELEASE;
+  }
+
   if (pkt->isRouteDirect() && pkt->getPayloadType() == PAYLOAD_TYPE_TRACE) {
     if (pkt->path_len < MAX_PATH_SIZE) {
       uint8_t i = 0;

@@ -18,6 +18,33 @@ bool Packet::isValidPathLen(uint8_t path_len) {
   return hash_count*hash_size <= MAX_PATH_SIZE;
 }
 
+bool Packet::hasValidEncryptedPayloadLength() const {
+  if (getPayloadVer() != PAYLOAD_VER_1) return true;
+
+  int prefix_len;
+  switch (getPayloadType()) {
+    case PAYLOAD_TYPE_PATH:
+    case PAYLOAD_TYPE_REQ:
+    case PAYLOAD_TYPE_RESPONSE:
+    case PAYLOAD_TYPE_TXT_MSG:
+      prefix_len = 2 + CIPHER_MAC_SIZE;  // destination/source hashes + MAC
+      break;
+    case PAYLOAD_TYPE_ANON_REQ:
+      prefix_len = 1 + PUB_KEY_SIZE + CIPHER_MAC_SIZE;
+      break;
+    case PAYLOAD_TYPE_GRP_DATA:
+    case PAYLOAD_TYPE_GRP_TXT:
+      prefix_len = 1 + CIPHER_MAC_SIZE;  // channel hash + MAC
+      break;
+    default:
+      return true;
+  }
+
+  const int encrypted_len = int(payload_len) - prefix_len;
+  return encrypted_len >= CIPHER_BLOCK_SIZE &&
+         encrypted_len % CIPHER_BLOCK_SIZE == 0;
+}
+
 size_t Packet::writePath(uint8_t* dest, const uint8_t* src, uint8_t path_len) {
   uint8_t hash_count = path_len & 63;
   uint8_t hash_size = (path_len >> 6) + 1;

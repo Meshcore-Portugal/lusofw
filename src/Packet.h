@@ -87,6 +87,10 @@ public:
   static size_t writePath(uint8_t* dest, const uint8_t* src, uint8_t path_len);  // returns byte length written
   static bool isValidPathLen(uint8_t path_len);
 
+  // Structural check only: known V1 encrypted payloads need complete AES blocks.
+  // Other payload types/versions retain their own validation rules.
+  bool hasValidEncryptedPayloadLength() const;
+
   void markDoNotRetransmit() { header = 0xFF; }
   bool isMarkedDoNotRetransmit() const { return header == 0xFF; }
 
