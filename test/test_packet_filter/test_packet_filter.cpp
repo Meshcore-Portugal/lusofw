@@ -53,6 +53,13 @@ TEST(PacketFilter, EmptyCiphertextDropped) {
   EXPECT_FALSE(PacketFilter::isCipherAligned(&p));
 }
 
+TEST(PacketFilter, OnlyPayloadVersion1Checked) {
+  mesh::Packet p = make(PAYLOAD_TYPE_TXT_MSG, 5);   // misaligned under V1 rules
+  EXPECT_FALSE(PacketFilter::isCipherAligned(&p));
+  p.header |= (1 << PH_VER_SHIFT);                  // unknown layout: pass through
+  EXPECT_TRUE(PacketFilter::isCipherAligned(&p));
+}
+
 TEST(PacketFilter, UnencryptedTypesPass) {
   for (uint8_t t : {PAYLOAD_TYPE_ACK, PAYLOAD_TYPE_ADVERT, PAYLOAD_TYPE_TRACE, PAYLOAD_TYPE_MULTIPART,
                     PAYLOAD_TYPE_CONTROL, PAYLOAD_TYPE_RAW_CUSTOM}) {

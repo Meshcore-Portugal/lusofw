@@ -3,6 +3,7 @@
 #include "PacketFilter.h"
 
 bool PacketFilter::isCipherAligned(const mesh::Packet* pkt) {
+  if (pkt->getPayloadVer() != PAYLOAD_VER_1) return true;   // only V1 layouts are known here
   int prefix;   // plaintext bytes before MAC + ciphertext (see Mesh::create*Datagram)
   switch (pkt->getPayloadType()) {
     case PAYLOAD_TYPE_REQ:
