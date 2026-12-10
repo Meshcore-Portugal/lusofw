@@ -203,18 +203,21 @@ int16_t RadioLibWrapper::performChannelScan() {
 
 bool RadioLibWrapper::isChannelActive() {
   // int.thresh: RSSI-based interference detection (relative to noise floor)
-#ifdef LUSOFW_RADIO_DEBUG
+  // [lusofw] one instantaneous read can dip below the threshold for a symbol or two
+  // while an interferer is present; take the worst of three reads a few ms apart.
   if (_threshold != 0) {
-    int rssi = getCurrentRSSI();
-    if (rssi > _noise_floor + _threshold) {
-      MESH_DEBUG_PRINTLN("RadioLibWrapper: RSSI interference (rssi=%d, floor=%d, thresh=%d)", (int)rssi,
-                         (int)_noise_floor, (int)_threshold);
-      return true;
+    for (int i = 0; i < 3; i++) {
+      int rssi = getCurrentRSSI();
+      if (rssi > _noise_floor + _threshold) {
+#ifdef LUSOFW_RADIO_DEBUG
+        MESH_DEBUG_PRINTLN("RadioLibWrapper: RSSI interference (rssi=%d, floor=%d, thresh=%d, read=%d)", rssi,
+                           (int)_noise_floor, (int)_threshold, i);
+#endif
+        return true;
+      }
+      if (i < 2) delay(4);
     }
   }
-#else
-  if (_threshold != 0 && getCurrentRSSI() > _noise_floor + _threshold) return true;
-#endif
 
   // cad: hardware channel activity detection
   if (_cad_enabled) {
