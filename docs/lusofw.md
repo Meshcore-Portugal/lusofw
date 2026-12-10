@@ -115,7 +115,7 @@ The clock may move forward or backward. Rate limiters re-anchor when the clock s
 
 Build flag: `LUSOFW_RADIO_AUTO_THRESH`. Code: `src/lusofw/InterferenceAuto.h`. Applies to repeater, room server, sensor and companion.
 
-`set int.thresh 255` or `set int.thresh auto` (shown as `auto`) sets the RSSI listen-before-talk threshold to 6 dB above the noise floor. Earlier builds used a table by spreading factor (8 to 16 dB). On the bench the floor jitter is the same at every SF, about 1 dB either side, so the table only made the check less sensitive at high SF. 6 dB is the lowest value that gave no false busy verdicts on an idle channel in 20 min of sampling.
+`set int.thresh 255` or `set int.thresh auto` (shown as `auto`) sets the RSSI listen-before-talk threshold to 6 dB above the noise floor. Earlier builds used a table by spreading factor (8 to 16 dB). On the bench the floor jitter is the same at every SF, about 1 dB either side, so the table only made the check less sensitive at high SF. 6 dB gave no false busy verdicts on an idle channel on the bench; 4 dB did.
 
 Upstream's companion firmware stores `int.thresh` with a default of `0` (off). lusofw applies it and defaults it to `auto`. Repeaters get `auto` through the migration. Room server and sensor keep upstream's default of `0` but accept `255`.
 
