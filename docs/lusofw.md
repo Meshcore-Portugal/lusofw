@@ -124,7 +124,7 @@ Upstream's companion firmware stores `int.thresh` with a default of `0` (off). l
 The threshold is measured against a noise floor the radio keeps from RSSI samples. Code: `src/helpers/radiolib/RadioLibWrappers.cpp`.
 
 - Samples of `-127` dBm are ignored. The SX1262 returns `-127` from `getRSSI()` for a few ms after `startReceive()` or a transmission, before it has a real measurement. Upstream averages them in, which pulls the floor down by up to 1 dB for the next 2 s window.
-- The busy check reads RSSI three times, 4 ms apart, and declares the channel busy if any read is over the threshold. One read lands in a dip of the interferer often enough that upstream's single read lets a packet through on a channel that is busy. In the bench runs below the single read gave 2 wrong free verdicts in 12 transmissions; three reads gave 0.
+- The busy check reads RSSI three times, 4 ms apart, and declares the channel busy if any read is over the threshold. One read lands in a dip of the interferer often enough that upstream's single read lets a packet through on a channel that is busy. On the bench the single read gave 2 wrong free verdicts in 12 transmissions; three reads gave 0.
 
 ## Loop detection
 
