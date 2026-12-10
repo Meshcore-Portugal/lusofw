@@ -5,40 +5,30 @@
  *
  * prefs.interference_threshold keeps its meaning: 0 disables the RSSI-based
  * listen-before-talk, 1..254 is a fixed threshold in dB above the measured
- * noise floor. The reserved sentinel AUTO (255) instead derives the threshold
- * from the radio's LIVE spreading factor, so it follows `set radio` (applied
- * at reboot) and `tempradio` windows without further configuration.
+ * noise floor. The reserved sentinel AUTO (255) selects the built-in value.
  *
- * The Dispatcher re-queries getInterferenceThreshold() every
- * NOISE_FLOOR_CALIB_INTERVAL (2s), so an SF change is picked up on the next
- * calibration tick at the latest.
- *
- * Values are decode-margin based: a LoRa signal stays decodable down to about
- * -7.5dB (SF7) .. -20dB (SF12) SNR (cf. snr_threshold[] in
- * RadioLibWrappers.cpp), so the deferral cutoff sits just below each SF's
- * demodulation limit while staying well above RSSI jitter (the busy check is
- * a single-shot read against a 64-sample noise-floor average).
+ * AUTO is a fixed 6 dB. Measured on SX1262 (T114, SF7/SF9/SF12, BW 62.5):
+ * the idle RSSI read sits within -2..+1 dB of the ring-median noise floor
+ * (RadioLibWrappers.cpp), independent of SF, so the margin needed is set by
+ * read jitter, not by the decode limit of the spreading factor. 6 dB keeps
+ * false-busy at 0 % and defers on anything about 8 dB over the floor.
+ * Lower values (4) also defer on +4 dB but add a transmit delay of up to 4 s
+ * (CAD max duration) on busy channels; higher values (upstream default 11
+ * and the previous per-SF table) let +8 dB interferers through.
  */
 class InterferenceAuto {
 public:
-  // Sentinel stored in prefs.interference_threshold: derive the threshold
-  // from the current spreading factor instead of a fixed value.
+  // Sentinel stored in prefs.interference_threshold.
   static inline const uint8_t AUTO = 255;
+  static inline const uint8_t AUTO_DB = 6;
 
   /**
    * \brief  Resolve the RSSI listen-before-talk threshold (dB above the
-   *         measured noise floor) from the user pref and the current SF.
-   * \param  pref        prefs.interference_threshold (0, AUTO, or 1..254 dB)
-   * \param  current_sf  the radio's live spreading factor
+   *         measured noise floor) from the user pref.
+   * \param  pref  prefs.interference_threshold (0, AUTO, or 1..254 dB)
    * \return 0 to disable the check, or the threshold in dB above the floor
    */
-  static int resolve(uint8_t pref, uint8_t current_sf) {
-    if (pref != AUTO) {
-      return pref;   // 0 = disabled, 1..254 = manual fixed threshold
-    }
-    if (current_sf < 7) current_sf = 7;    // decode-margin table starts at SF7
-    if (current_sf > 12) current_sf = 12;
-    static const uint8_t PER_SF[6] = { 8, 10, 11, 14, 16, 16 };   // SF7..SF12
-    return PER_SF[current_sf - 7];
+  static int resolve(uint8_t pref) {
+    return pref == AUTO ? AUTO_DB : pref;
   }
 };

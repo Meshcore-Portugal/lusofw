@@ -110,6 +110,13 @@ bool CommonRadioPrefs::handleCommand(const char* command, uint32_t sender_timest
     return true;
   }
   if (memcmp(command, "set int.thresh ", 15) == 0) {
+#if defined(LUSOFW_RADIO_AUTO_THRESH)
+    if (memcmp(&command[15], "auto", 4) == 0) {   // atoi("auto") is 0, which would disable the check
+      setIntThresh(255);   // InterferenceAuto::AUTO
+      strcpy(reply, "OK");
+      return true;
+    }
+#endif
     setIntThresh(atoi(&command[15]));
     strcpy(reply, "OK");
     return true;

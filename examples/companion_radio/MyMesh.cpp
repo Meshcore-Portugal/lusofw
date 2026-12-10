@@ -268,8 +268,7 @@ float MyMesh::getAirtimeBudgetFactor() const {
 
 int MyMesh::getInterferenceThreshold() const {
 #if defined(LUSOFW_RADIO_AUTO_THRESH)
-  return InterferenceAuto::resolve(_prefs.interference_threshold,
-                                   radio_driver.getSpreadingFactor());
+  return InterferenceAuto::resolve(_prefs.interference_threshold);
 #else
   return _prefs.interference_threshold;
 #endif
