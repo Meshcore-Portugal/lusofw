@@ -62,6 +62,8 @@ main@d92964352441e53b93e8667b802e04f6e072b39e
 
 ### Correções
 
+- RÁDIO: O cálculo do noise floor ignora as amostras RSSI de `-127` dBm. O SX1262 devolve `-127` durante alguns ms depois de `startReceive()` ou de uma emissão, antes de ter uma medição real; o upstream incluía esse valor na média e baixava o floor até 1 dB na janela seguinte.
+
 - CLIENTE: A página inicial do GPS agora fica oculta no carrossel quando nenhum GPS é detectado na porta série no arranque, em vez de aparecer sempre quando `ENV_INCLUDE_GPS` está ativado.
 - REPETIDOR: Corrigido o envio de flood adverts: agora respeita o `default_scope` e o modo de hash de caminho (`path_hash_mode` nas preferências).
 - REPETIDOR: Removida a redução probabilística de flood adverts.
