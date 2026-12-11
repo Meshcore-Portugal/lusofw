@@ -1,6 +1,6 @@
 # How lusofw differs from MeshCore
 
-This page lists every behaviour change lusofw makes on top of upstream MeshCore. The current base is MeshCore v1.17.1 (`d9296435`). The [README](../README.md#differences-from-upstream) has the summary tables; each section here explains one row.
+This page lists every behaviour change lusofw makes on top of upstream MeshCore. The current base is MeshCore v1.18.0 (`81dbae59`). The [README](../README.md#differences-from-upstream) has the summary tables; each section here explains one row. A PR that changes one of these behaviours updates this page and the README tables too.
 
 Unless stated otherwise, a change applies to the repeater firmware only. Companion, room server and sensor firmware keep upstream behaviour except where a section says so.
 
@@ -26,11 +26,11 @@ These are one-shot migrations. They run once, when upgrading from an older versi
 
 | From version older than | Change |
 |---|---|
-| 2026.7.1 | `af` set to `1.0`. `txdelay` 0.5, `rxdelay` 0.0, `direct.txdelay` 0.3. |
+| 2026.7.1 | `af` set to `1.0`. `txdelay` 0.5, `rxdelay` 0.0, `direct.txdelay` 0.3. On a node with no stored tier, [tier 3](#repeater-tiers) then replaces these three with 0.3 / 3.0 / 0.1. |
 | 2026.9.1-rc4 | `radio_manual` latch inferred: set if `af` is not 1.0 or `tx` is not the board default. |
 | 2026.9.1 | `cad` turned off. `int.thresh` set to `auto` (255) if it was `0`. RX boosted gain turned on (SX1262/SX1268). The legacy `#portugal` region is removed. |
 
-The companion firmware does its own rewrite, on every boot: if `int_thr` is `0` when prefs load, it becomes `auto` and is saved. A companion cannot keep `int.thresh` at `0`.
+The companion firmware runs its own one-shot migration: the first time it loads prefs saved before this flag existed, an `int_thr` of `0` becomes `auto`. It then records `int_thr_mig` in the prefs, so a `0` set later stays off.
 
 ## Repeater tiers
 
@@ -46,7 +46,7 @@ A tier sets the three retransmit delay factors in one go. Higher sites wait long
 | 3 | Personal, indoor | 0.1 | 3.0 | 0.3 |
 | upstream | | 0.3 | 0.0 | 0.5 |
 
-A node with no stored tier is assigned tier 3 at boot. On a fresh install the 2026.7.1 migration above then runs and puts the upstream delays back, so `get tier` reports `3` while the delays are `txdelay` 0.5, `rxdelay` 0.0, `direct.txdelay` 0.3. Upgrades from 2026.7.1 or later skip that migration and do get the tier 3 values. Run `set tier 3` (or your real tier) once after flashing a new node.
+A node with no stored tier gets tier 3 at boot, after the defaults migration, so fresh installs run the tier 3 delays. A node that already has a tier keeps it. Nodes installed fresh on an older build may report tier 3 while running the upstream delays. Run `set tier 3` (or your real tier) once to fix them.
 
 ## Automatic regions
 
@@ -60,7 +60,7 @@ The repeater works out its regions and creates them in the region map with no ma
 
 A match in Portugal creates `#europe`, `#pt`, the district and macro region, plus `#pt-433` or `#pt-868` from the current frequency. Regions you created yourself are never touched. Only Portugal is compiled in; Spain and Brazil tables exist but are disabled in `AutoRegions.cpp`.
 
-Hardware GPS is not used. lusofw removes GPS support from repeaters.
+Hardware GPS is not used, even on the ThinkNode M4, the only repeater build that still includes it.
 
 Regions are re-evaluated when you change the name, coordinates, location policy or frequency.
 
@@ -77,7 +77,7 @@ When the node is located in Europe, AutoRegions also sets TX power and duty cycl
 
 The cap never exceeds the board's `LORA_TX_POWER`. Boards with an external PA subtract its gain first (`LUSOFW_TX_PA_GAIN`, 10 dB on the LilyGo T-Beam 1W). Duty cycle is set to 10% (`af 9`). Outside Europe, or with no location, the board default power and `af 1` (50%) apply.
 
-Running `set tx`, `set af` or `set dutycycle` sets a `radio_manual` latch. From then on AutoRegions leaves power and duty cycle alone.
+Running `set tx`, `set af` or `set dutycycle` sets a `radio_manual` latch. From then on AutoRegions leaves power and duty cycle alone. The [duty-cycle window](#duty-cycle-window) enforces the limit.
 
 ## Smart adverts
 
@@ -115,17 +115,27 @@ The clock may move forward or backward. Rate limiters re-anchor when the clock s
 
 Build flag: `LUSOFW_RADIO_AUTO_THRESH`. Code: `src/lusofw/InterferenceAuto.h`. Applies to repeater, room server, sensor and companion.
 
-`set int.thresh 255` (shown as `auto`) derives the RSSI listen-before-talk threshold from the live spreading factor: SF7 8 dB, SF8 10 dB, SF9 11 dB, SF10 14 dB, SF11 and SF12 16 dB above the noise floor.
+`set int.thresh 255` or `set int.thresh auto` (shown as `auto`) sets the RSSI listen-before-talk threshold to 6 dB above the noise floor. Earlier builds used a table by spreading factor (8 to 16 dB). On the bench the floor jitter is the same at every SF, about 1 dB either side, so the table only made the check less sensitive at high SF. On an idle channel the samples stay within 2 dB of the floor, so 6 dB gave no false busy verdicts on the bench.
 
-Upstream's companion firmware ignores `int.thresh` and always returns `0`. lusofw applies it and defaults it to `auto`. Repeaters get `auto` through the migration. Room server and sensor keep upstream's default of `0` but accept `255`.
+Upstream's companion firmware stores `int.thresh` with a default of `0` (off). lusofw applies it and defaults it to `auto`. Repeaters get `auto` through the migration. Room server and sensor keep upstream's default of `0` but accept `255`.
+
+### Noise floor
+
+The threshold is measured against a noise floor the radio keeps from RSSI samples. Code: `src/helpers/radiolib/RadioLibWrappers.cpp`.
+
+- Samples of `-127` dBm are ignored. The SX1262 returns `-127` from `getRSSI()` for a few ms after `startReceive()` or a transmission, before it has a real measurement. Upstream averages them in, which pulls the floor down by up to 1 dB for the next 2 s window.
+- The busy check reads RSSI three times, 4 ms apart, and declares the channel busy if any read is over the threshold. One read lands in a dip of the interferer often enough that upstream's single read lets a packet through on a channel that is busy. On the bench, with a CW interferer and 12 transmissions per run, free verdicts given within 300 ms of an above-threshold sample went from 3 to 1. The remaining wrong verdicts come from the floor absorbing the interferer, which the median floor fixes.
+- The floor is the median of the last 30 window means (one window every 2 s, 60 s total). Upstream uses the latest window mean, so a steady interferer raises the floor and after one window the check no longer sees it. With the median a carrier has to stay on for over 30 s before it moves the floor. The first window after boot or an AGC reset seeds the floor and does not enter the ring, so the AGC settle period does not pin the median low.
+
+Bench result with a T114 repeater at 433.175 MHz and a CW interferer in 3 s bursts, `int.thresh auto`: upstream's floor and the SF table deferred 0 of 12 transmissions at +4 to +10 dB over the floor. The median floor with 6 dB deferred 3 of 3 at +9 to +10 dB and 5 of 6 at +7 dB, with the transmission following the end of the burst, and still 0 of 6 at +4 to +6 dB.
 
 ## Loop detection
 
-Upstream ships `loop.detect` off. lusofw sets it to `moderate` on every version change. Moderate stops forwarding a flood packet whose path already contains the repeater's own hash twice (1-byte hashes) or once (2- and 3-byte hashes).
+Upstream ships `loop.detect` at `minimal`. lusofw sets it to `moderate` on every version change. Moderate stops forwarding a flood packet whose path already contains the repeater's own hash twice (1-byte hashes) or once (2- and 3-byte hashes).
 
 ## 2-byte path hashes
 
-Upstream repeaters use 1-byte path hashes (`path.hash.mode 0`). lusofw uses 2 bytes (`path.hash.mode 1`) on repeaters, which cuts false matches between repeaters that share a first key byte. Companion firmware keeps the upstream default.
+Upstream repeaters use 1-byte path hashes (`path.hash.mode 0`). lusofw uses 2 bytes (`path.hash.mode 1`) on repeaters, which cuts false matches between repeaters that share a first key byte. Companion firmware also defaults to 2 bytes on a fresh install. Companions that already saved prefs keep their stored value, which the app can change.
 
 ## Core packet handling
 
@@ -133,8 +143,21 @@ These apply to every firmware type, since they live in `src/`.
 
 - Outbound packets that wait in the TX queue longer than 60 s are dropped and removed from the dedup table, so a later copy can still be relayed. Override with `MAX_PACKET_QUEUE_AGE_MS`.
 - After a busy channel the retry delay is a random value from 120 to 360 ms. Upstream picks 120, 240 or 360 ms, which can keep nearby nodes in lock-step.
+- With `LUSOFW_PACKET_FILTER` (on by default), received packets get two extra checks. Code: `src/lusofw/PacketFilter.cpp`. The LoRa header has only a 5-bit checksum, so a damaged header can clear its CRC flag. SX126x, LR11x0 and LR2021 radios then skip the payload CRC, and RadioLib returns the damaged payload as valid. The node drops any frame whose header says it has no CRC, since MeshCore always sends one. A driver error while reading the header also drops the frame; the filter fails closed. It also drops encrypted packets whose ciphertext isn't a multiple of 16 bytes, because AES always pads to a full block. That check runs before the direct-forward step, so a repeater doesn't relay a transit packet it would never decrypt itself, and only applies to payload version 1. It catches packets damaged before they reached this node. It can't catch a flipped bit that keeps the length intact.
 
 The packet pool also ignores null packets and logs a possible double free.
+
+## Duty-cycle window
+
+Build flag: `LUSOFW_DUTY_WINDOW`. Code: `src/lusofw/DutyCycleWindow.h`. Applies to every firmware type.
+
+Upstream limits airtime with a token bucket that starts full and refills at the duty rate. Any hour can then carry the full bucket plus an hour of refill, about twice the limit. On a T114 with `set dutycycle 10` and traffic above the limit, an SDR measured 721 s of airtime in one hour (20%).
+
+lusofw records measured airtime in 61 one-minute slots. The dispatcher sends a packet only if a full-MTU packet still fits in the allowance for the last hour (`3600 s / (1 + af)`). In the same test the highest hour was 358 s (10%).
+
+A node can still spend the whole hour's allowance in one burst. It then stays silent until the oldest slots expire, up to 60 minutes, and the dispatcher drops queued packets older than 60 s. In the test the node transmitted for 7.7 minutes and was then silent for 53. `af 0` (100%) disables the check.
+
+`set dutycycle` accepts 10-100%. The firmware clamps `af` to 0-9 on load, so lower values reverted to 10% on reboot.
 
 ## Neighbours
 
@@ -142,13 +165,13 @@ Repeater neighbours not heard for 48 hours are removed from the list.
 
 ## Location in adverts
 
-When the firmware is built without GPS, which is the case for all lusofw repeaters, adverts always carry the configured latitude and longitude. `advert.loc.policy none` does not hide them. Upstream honours the policy in all builds.
+With the `share` policy, adverts carry the GPS position. If there is no GPS fix yet, or the build has no GPS, they carry the latitude and longitude set with `set lat` / `set lon` instead of 0,0. Upstream sends 0,0. A build without GPS can still have `share` saved from an earlier GPS firmware and has no `gps advert` command to change it. The `none` and `prefs` policies behave as upstream in every build. Proposed upstream in [meshcore-dev/MeshCore#3391](https://github.com/meshcore-dev/MeshCore/pull/3391).
 
 ## Build changes
 
 - Default node name is `lusofw-<version>` for repeater, room server and sensor, instead of `repeater`, `Test BBS` and `sensor`. Per-variant names are removed with `build_unflags`.
 - `ENABLE_ADVERT_ON_BOOT` is off: repeaters, room servers and sensors do not advertise on boot.
-- GPS is removed from most variants. The Heltec T1 and T114 companion builds keep it.
+- GPS is removed from most variants. ThinkNode M4 builds keep it, as do the Heltec T114, SenseCAP MeshTracker X1, SenseCAP Solar P1, Seeed T1000-E, Wio Tracker L1, ThinkNode M8 and Muzi Base superIO companion builds.
 - Sensor drivers are cut to AHTx0, BME280, BMP280 and INA3221. SHTC3 is added on RAK4631 and RAK3112 (RAK1901). Upstream also builds SHT4x, LPS22HB, INA219, INA226, INA260, MLX90614, VL53L0X, BME680 and BMP085.
 - Extra build targets: Heltec V4 RS232 bridge, Heltec V4 R8 ESP-NOW bridge, SenseCap Solar RS232 bridge. The bridges themselves are upstream code.
 - `MESH_DEBUG` and `LUSOFW_RADIO_DEBUG` are on in `platformio.ini`. Release builds strip them with `DISABLE_DEBUG=1`.
@@ -157,7 +180,8 @@ When the firmware is built without GPS, which is the case for all lusofw repeate
 ## Board fixes
 
 - nRF52: clears the GPREGRET register at boot and before power-off, so a stale DFU value cannot drop the device into the bootloader.
-- Heltec T114: `start ota` reboots straight into a `gdfu-` bootloader (`LUSOFW_OTA_DIRECT`). True-colour Portuguese boot logo and DejaVu Sans font.
+- nRF52: with a `gdfu-` bootloader, `start ota` reboots straight into it (`LUSOFW_OTA_DIRECT`, on for all builds). The reply is `OK: 0x<target_id>`, the low 32 bits of the BLE address, which is the ID the bootloader beacons. With any other bootloader it falls back to BLE DFU.
+- Heltec T114: True-colour Portuguese boot logo and DejaVu Sans font.
 - LilyGo T-LoRa V2.1-1.6: user button removed. GPIO0 floats on this board and could be read as a long press that powers the repeater off.
 - LilyGo T-Echo Lite: uses the SX126x LDO regulator.
 

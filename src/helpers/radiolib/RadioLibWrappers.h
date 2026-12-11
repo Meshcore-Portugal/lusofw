@@ -20,6 +20,9 @@ protected:
   bool _cad_enabled;
   uint16_t _num_floor_samples;
   int32_t _floor_sample_sum;
+  static const uint8_t NOISE_FLOOR_RING = 30;   // [lusofw] 2 s window means kept for the median floor (60 s)
+  int8_t _floor_ring[NOISE_FLOOR_RING];
+  uint8_t _floor_ring_idx, _floor_ring_n;
   uint8_t _preamble_sf;
 
   void idle();
@@ -72,6 +75,7 @@ public:
 
   virtual float getLastRSSI() const override;
   virtual float getLastSNR() const override;
+  virtual bool lastRxHasCRC() { return true; }   // LUSOFW_PACKET_FILTER: received LoRa header's CRC flag
 
   float packetScore(float snr, int packet_len) override { return packetScoreInt(snr, 10, packet_len); }  // assume sf=10
 

@@ -41,6 +41,7 @@ void RadioLibWrapper::begin() {
   // start average out some samples
   _num_floor_samples = 0;
   _floor_sample_sum = 0;
+  _floor_ring_idx = _floor_ring_n = 0;
 }
 
 uint32_t RadioLibWrapper::getRngSeed() {
@@ -85,22 +86,43 @@ void RadioLibWrapper::resetAGC() {
   _noise_floor = 0;
   _num_floor_samples = 0;
   _floor_sample_sum = 0;
+  _floor_ring_idx = _floor_ring_n = 0;
 }
 
 void RadioLibWrapper::loop() {
   if (state == STATE_RX && _num_floor_samples < NUM_NOISE_FLOOR_SAMPLES) {
     if (!isReceivingPacket()) {
       int rssi = getCurrentRSSI();
-      if (rssi < _noise_floor + SAMPLING_THRESHOLD) {  // only consider samples below current floor + sampling THRESHOLD
+      // [lusofw] SX126x reports -127 until the RSSI register updates after startReceive()/TX;
+      // such a sample is stale, not a quiet channel, so it must not enter the floor average.
+      if (rssi > -125 && rssi < _noise_floor + SAMPLING_THRESHOLD) {  // only consider samples below current floor + sampling THRESHOLD
         _num_floor_samples++;
         _floor_sample_sum += rssi;
       }
     }
   } else if (_num_floor_samples >= NUM_NOISE_FLOOR_SAMPLES && _floor_sample_sum != 0) {
-    _noise_floor = _floor_sample_sum / NUM_NOISE_FLOOR_SAMPLES;
-    if (_noise_floor < -120) {
-      _noise_floor = -120;    // clamp to lower bound of -120dBi
+    int mean = _floor_sample_sum / NUM_NOISE_FLOOR_SAMPLES;
+    if (mean < -120) mean = -120;    // clamp to lower bound of -120dBi
+    // [lusofw] floor = median of the last 30 window means. A plain mean follows an
+    // interferer within one window (2 s) and then declares the channel free on top of
+    // it; the median only moves once a level has been present for more than half the
+    // ring span, and ignores single odd windows (AGC settling, retune).
+    if (_noise_floor == 0) {   // first window after begin()/resetAGC(): AGC is still settling,
+      _noise_floor = mean;     // so use it directly but keep it out of the ring
+      _floor_sample_sum = 0;
+      return;
     }
+    _floor_ring[_floor_ring_idx] = mean;
+    _floor_ring_idx = (_floor_ring_idx + 1) % NOISE_FLOOR_RING;
+    if (_floor_ring_n < NOISE_FLOOR_RING) _floor_ring_n++;
+    int8_t sorted[NOISE_FLOOR_RING];
+    memcpy(sorted, _floor_ring, _floor_ring_n);
+    for (uint8_t i = 1; i < _floor_ring_n; i++) {   // insertion sort, n <= 30 every 2 s
+      int8_t k = sorted[i]; uint8_t j = i;
+      while (j > 0 && sorted[j - 1] > k) { sorted[j] = sorted[j - 1]; j--; }
+      sorted[j] = k;
+    }
+    _noise_floor = sorted[_floor_ring_n / 2];
     _floor_sample_sum = 0;
 
     #ifdef MESH_DEBUG_NOISE_FLOOR
@@ -134,6 +156,10 @@ int RadioLibWrapper::recvRaw(uint8_t* bytes, int sz) {
       int err = _radio->readData(bytes, len);
       if (err != RADIOLIB_ERR_NONE) {
         MESH_DEBUG_PRINTLN("RadioLibWrapper: error: readData(%d)", err);
+        len = 0;
+        n_recv_errors++;
+      } else if (!lastRxHasCRC()) {   // damaged header cleared the CRC flag: payload went unchecked
+        MESH_DEBUG_PRINTLN("RadioLibWrapper: drop: header has no CRC (len=%d)", len);
         len = 0;
         n_recv_errors++;
       } else {
@@ -197,18 +223,21 @@ int16_t RadioLibWrapper::performChannelScan() {
 
 bool RadioLibWrapper::isChannelActive() {
   // int.thresh: RSSI-based interference detection (relative to noise floor)
-#ifdef LUSOFW_RADIO_DEBUG
+  // [lusofw] one instantaneous read can dip below the threshold for a symbol or two
+  // while an interferer is present; take the worst of three reads a few ms apart.
   if (_threshold != 0) {
-    int rssi = getCurrentRSSI();
-    if (rssi > _noise_floor + _threshold) {
-      MESH_DEBUG_PRINTLN("RadioLibWrapper: RSSI interference (rssi=%d, floor=%d, thresh=%d)", (int)rssi,
-                         (int)_noise_floor, (int)_threshold);
-      return true;
+    for (int i = 0; i < 3; i++) {
+      int rssi = getCurrentRSSI();
+      if (rssi > _noise_floor + _threshold) {
+#ifdef LUSOFW_RADIO_DEBUG
+        MESH_DEBUG_PRINTLN("RadioLibWrapper: RSSI interference (rssi=%d, floor=%d, thresh=%d, read=%d)", rssi,
+                           (int)_noise_floor, (int)_threshold, i);
+#endif
+        return true;
+      }
+      if (i < 2) delay(4);
     }
   }
-#else
-  if (_threshold != 0 && getCurrentRSSI() > _noise_floor + _threshold) return true;
-#endif
 
   // cad: hardware channel activity detection
   if (_cad_enabled) {

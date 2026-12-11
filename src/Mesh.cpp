@@ -1,4 +1,5 @@
 #include "Mesh.h"
+#include "lusofw/PacketFilter.h"
 //#include <Arduino.h>
 
 namespace mesh {
@@ -47,6 +48,14 @@ void Mesh::onPacketExpired(Packet* pkt) {
 }
 
 DispatcherAction Mesh::onRecvPacket(Packet* pkt) {
+#if defined(LUSOFW_PACKET_FILTER)
+  // Before the direct-forward block: a transit packet is relayed without ever being decrypted here.
+  if (!PacketFilter::isCipherAligned(pkt)) {   // damaged upstream: never decrypt or relay it
+    MESH_DEBUG_PRINTLN("%s Mesh::onRecvPacket(): drop: ciphertext not block-aligned", getLogDateTime());
+    return ACTION_RELEASE;
+  }
+#endif
+
   if (pkt->isRouteDirect() && pkt->getPayloadType() == PAYLOAD_TYPE_TRACE) {
     if (pkt->path_len < MAX_PATH_SIZE) {
       uint8_t i = 0;

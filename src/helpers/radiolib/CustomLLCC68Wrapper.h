@@ -2,6 +2,7 @@
 
 #include "CustomLLCC68.h"
 #include "RadioLibWrappers.h"
+#include <lusofw/PacketFilter.h>
 #include "SX126xReset.h"
 
 class CustomLLCC68Wrapper : public RadioLibWrapper {
@@ -28,6 +29,9 @@ public:
   }
   float getLastRSSI() const override { return ((CustomLLCC68 *)_radio)->getRSSI(); }
   float getLastSNR() const override { return ((CustomLLCC68 *)_radio)->getSNR(); }
+#if defined(LUSOFW_PACKET_FILTER)
+  bool lastRxHasCRC() override { return PacketFilter::headerHasCRC((CustomLLCC68 *)_radio); }
+#endif
 
   float packetScore(float snr, int packet_len) override {
     int sf = ((CustomLLCC68 *)_radio)->spreadingFactor;

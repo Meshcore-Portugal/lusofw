@@ -15,7 +15,7 @@ This is not intended to be a hard fork of the upstream repository. Instead, luso
 
 ## Differences from upstream
 
-Based on MeshCore v1.17.1. Values are for the repeater unless the "Applies to" column says otherwise. Each link goes to the full explanation in [docs/lusofw.md](docs/lusofw.md).
+Based on MeshCore v1.18.0. Values are for the repeater unless the "Applies to" column says otherwise. Each link goes to the full explanation in [docs/lusofw.md](docs/lusofw.md).
 
 ### Changed defaults
 
@@ -23,20 +23,20 @@ Based on MeshCore v1.17.1. Values are for the repeater unless the "Applies to" c
 |---|---|---|---|---|
 | [`advert.interval`](docs/lusofw.md#smart-adverts) | `1` (zero-hop advert every 2 min) | `0` (off) | repeater | every upgrade |
 | [`flood.advert.interval`](docs/lusofw.md#smart-adverts) | `47` h, counted from boot | `23`: one fixed slot per node in a 23 h UTC window | repeater | every upgrade |
-| [`loop.detect`](docs/lusofw.md#loop-detection) | `off` | `moderate` | repeater | every upgrade |
-| [`path.hash.mode`](docs/lusofw.md#2-byte-path-hashes) | `0` (1 byte) | `1` (2 bytes) | repeater | every upgrade |
-| [`int.thresh`](docs/lusofw.md#interference-threshold-auto-mode) | `0` (off); ignored on companion | `auto` (8 to 16 dB by SF) | repeater, companion | repeater: once. Companion: every boot, `0` is turned back into `auto` |
+| [`loop.detect`](docs/lusofw.md#loop-detection) | `minimal` | `moderate` | repeater | every upgrade |
+| [`path.hash.mode`](docs/lusofw.md#2-byte-path-hashes) | `0` (1 byte) | `1` (2 bytes) | repeater, companion | repeater: every upgrade. Companion: fresh install |
+| [`int.thresh`](docs/lusofw.md#interference-threshold-auto-mode) | `0` (off) | `auto` (6 dB over the median floor) | repeater, companion | once |
 | [`af` / duty cycle](docs/lusofw.md#radio-regulation) | `1.0` (50%) | `9.0` (10%) when located in Europe | repeater | until set by hand |
 | [`tx` power](docs/lusofw.md#radio-regulation) | board default | capped at 27, 14 or 10 dBm by EU sub-band | repeater | until set by hand |
-| [`txdelay` / `rxdelay` / `direct.txdelay`](docs/lusofw.md#repeater-tiers) | 0.5 / 0.0 / 0.3 | tier 3: 0.3 / 3.0 / 0.1 on upgrades from 2026.7.1 or later; fresh installs keep upstream values | repeater | once |
+| [`txdelay` / `rxdelay` / `direct.txdelay`](docs/lusofw.md#repeater-tiers) | 0.5 / 0.0 / 0.3 | tier 3: 0.3 / 3.0 / 0.1 for nodes with no stored tier | repeater | once |
 | [Node name](docs/lusofw.md#build-changes) | `repeater`, `Test BBS`, `sensor` | `lusofw-<version>` | repeater, room, sensor | build |
 | [Advert on boot](docs/lusofw.md#build-changes) | on | off | repeater, room, sensor | build |
-| [GPS](docs/lusofw.md#build-changes) | built into many variants | removed, except Heltec T1 and T114 companion | all | build |
+| [GPS](docs/lusofw.md#build-changes) | built into many variants | removed from most variants; kept on ThinkNode M4 and on the Heltec T114, SenseCAP MeshTracker X1, SenseCAP Solar P1, Seeed T1000-E, Wio Tracker L1, ThinkNode M8 and Muzi Base superIO companions | all | build |
 | [Sensor drivers](docs/lusofw.md#build-changes) | 14 | AHTx0, BME280, BMP280, INA3221 (+SHTC3 on RAK) | all | build |
 
 "Every upgrade" means the value is reset on each firmware version change and anything you set by hand is lost. "Once" means a one-shot migration; your later changes stick. See [defaults migration](docs/lusofw.md#defaults-migration).
 
-Hardware listen-before-talk (`cad`) is off in both firmwares. The duty-cycle token bucket and the RS232 and ESP-NOW bridges come from upstream.
+Hardware listen-before-talk (`cad`) is off in both firmwares. The RS232 and ESP-NOW bridges come from upstream.
 
 ### Added behaviour
 
@@ -48,11 +48,13 @@ Hardware listen-before-talk (`cad`) is off in both firmwares. The duty-cycle tok
 | [Mobile repeater filter](docs/lusofw.md#mobile-repeater-filter) | Does not relay flood adverts from repeater keys starting `0x01` | repeater |
 | [Network time](docs/lusofw.md#network-time) | Sets the clock from a trusted, replay-protected timekeeper | repeater |
 | [Repeater tiers](docs/lusofw.md#repeater-tiers) | `set tier 0-3` sets the three delay factors for the site | repeater |
+| [Duty-cycle window](docs/lusofw.md#duty-cycle-window) | Airtime in any 1 h window stays within the duty cycle; upstream allowed about twice the limit. `set dutycycle` accepts 10-100% | all |
 | [TX queue expiry](docs/lusofw.md#core-packet-handling) | Drops packets queued longer than 60 s | all |
 | [CAD retry jitter](docs/lusofw.md#core-packet-handling) | Busy-channel retry is random 120 to 360 ms instead of 3 fixed steps | all |
+| [Packet filter](docs/lusofw.md#core-packet-handling) | Drops received frames whose LoRa header skipped the CRC check, and encrypted packets whose ciphertext isn't a multiple of 16 bytes | all |
+| [Advert location fallback](docs/lusofw.md#location-in-adverts) | With the `share` policy and no GPS fix, adverts use the `set lat` / `set lon` position instead of 0,0 | repeater, room, sensor |
 | [Neighbour expiry](docs/lusofw.md#neighbours) | Forgets neighbours not heard for 48 h | repeater |
-| [Location in adverts](docs/lusofw.md#location-in-adverts) | Without GPS, adverts always carry lat/lon; `advert.loc.policy none` is ignored | repeater, room, sensor |
-| [Board fixes](docs/lusofw.md#board-fixes) | nRF52 DFU register, T114 direct OTA, T-LoRa V2.1 phantom button | listed boards |
+| [Board fixes](docs/lusofw.md#board-fixes) | nRF52 DFU register, nRF52 direct GDFU OTA, T-LoRa V2.1 phantom button | all nRF52, T-LoRa V2.1 |
 | [Display](docs/lusofw.md#display) | Portuguese boot logo, LiPo battery curve | boards with a screen |
 
 ### Links

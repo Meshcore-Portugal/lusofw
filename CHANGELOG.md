@@ -9,10 +9,17 @@ main@81dbae592ffad40b4212bc0b37e82b38da08f4bc
 
 - UPSTREAM: Sincronizado com MeshCore v1.18.0 (companion/repeater/room-server). Os comandos de rádio (`set/get af`, `dutycycle`, `tx`, `int.thresh`, `cad`, `rxdelay`, `txdelay`, `direct.txdelay`, `agc.reset.interval`, `multi.acks`, `radio.rxgain`, `path.hash.mode`) passam a ser tratados por `CommonRadioPrefs`; `set tx`, `set af` e `set dutycycle` continuam a bloquear o AutoRegions (`radio_manual`).
 
-- NRF52: Com a flag de build `LUSOFW_OTA_DIRECT` (ativa no Heltec T114) e um bootloader cuja versão começa por `gdfu-`, `start ota` reinicia diretamente para o bootloader em vez de iniciar o serviço BLE DFU. Com qualquer outro bootloader, ou sem a flag, mantém-se o comportamento anterior.
+- NRF52: A flag de build `LUSOFW_OTA_DIRECT` está activa em todas as placas nRF52. Com um bootloader cuja versão começa por `gdfu-`, `start ota` reinicia directamente para o bootloader em vez de iniciar o serviço BLE DFU. A resposta é `OK: 0x<target_id>`, o identificador que o bootloader anuncia, ou seja, os 32 bits inferiores do endereço BLE. Com qualquer outro bootloader, mantém-se o comportamento anterior.
+
+- CLIENTE: Os companions SenseCAP MeshTracker X1, SenseCAP Solar P1, Seeed T1000-E e Wio Tracker L1 passam a incluir GPS. O companion Heltec T1 deixa de o incluir.
 
 ### Correções
-
+- RÁDIO: Com a flag de build `LUSOFW_PACKET_FILTER` (activa por omissão), o nó descarta pacotes recebidos corrompidos. O cabeçalho LoRa tem apenas um checksum de 5 bits. Quando um erro no ar apaga o bit "CRC presente", os rádios SX126x, LR11x0 e LR2021 não verificam o CRC do payload e o RadioLib entrega o pacote como válido. O repetidor reencaminhava-o com um CRC novo e os nós seguintes aceitavam-no. Agora o nó descarta os pacotes cujo cabeçalho indique que não têm CRC, porque o MeshCore envia sempre com CRC. Descarta também os pacotes cifrados cujo texto cifrado não é múltiplo de 16 bytes, o que apanha pacotes já corrompidos antes de chegarem ao nó. Esta verificação corre antes do encaminhamento directo, para que um repetidor não retransmita um pacote em trânsito que nunca chegaria a decifrar, e aplica-se apenas ao payload V1. Num registo de campo, cerca de 6% dos pacotes recebidos tinham bits trocados ou comprimentos inválidos. Se o driver devolver um erro ao ler o cabeçalho, o pacote é descartado em vez de aceite.
+- DUTY CYCLE: Com a flag de build `LUSOFW_DUTY_WINDOW` (activa por omissão), o limite de duty cycle passa a usar uma janela deslizante de 1 h com slots de 1 min, em vez do token bucket. O token bucket permitia até ~2× o limite em qualquer hora e cada envio podia exceder o orçamento. Num T114 com `set dutycycle 10`, o SDR mediu 721 s de emissão numa hora (20%) com o token bucket e 358 s (10%) com a janela. Depois de gastar o limite da hora, o nó fica em silêncio até expirarem os slots mais antigos (até 60 min).
+- CLI: `set dutycycle` aceita apenas 10-100%. No reinício, o firmware limitava sem aviso os valores abaixo de 10% a 10% (`af` 9). A 1%, os pacotes expiravam na fila (60 s) antes de poderem ser enviados.
+- REPETIDOR: Numa instalação nova, o tier 3 é aplicado depois da migração de predefinições. Antes, a migração de 2026.7.1 repunha os atrasos do upstream e o `get tier` reportava `3` com valores errados. Os nós já afectados devem correr `set tier 3` (ou o tier correcto) uma vez.
+- CLIENTE: A migração de `int.thresh` de `0` para `auto` corre apenas uma vez (flag `int_thr_mig` nos prefs). Antes corria em cada arranque e um `0` explícito nunca ficava guardado.
+- CLIENTE: Repostos os hashes de caminho de 2 bytes (`path_hash_mode=1`) como predefinição em instalações novas, conforme anunciado na 2026.7.1. A predefinição perdeu-se na reescrita dos prefs do companion. Os companions com prefs guardados mantêm o valor actual.
 - LILYGO T-LORA V2.1-1.6: Removido o botão de utilizador (`PIN_USER_BTN`, GPIO0), inexistente nesta placa. Um GPIO0 flutuante podia ser lido como pressão longa e desligar o repetidor (`Powering Off`) logo após o arranque.
 - CLIENTE: Migração do limiar de interferência RSSI para modo automático (`AUTO`) ao carregar preferências com valor `0` quando `LUSOFW_RADIO_AUTO_THRESH` está ativo.
 
@@ -54,6 +61,12 @@ main@d92964352441e53b93e8667b802e04f6e072b39e
 - REPETIDOR: Adicionado limite de sanidade contra saltos impossíveis para a frente (timekeeper com bug ou comprometido).
 
 ### Correções
+
+- RÁDIO: O noise floor passa a ser a mediana das últimas 30 janelas de 2 s. Com a média da última janela, um sinal interferente contínuo subia o floor e a verificação de canal deixava de o ver ao fim de 2 s. `int.thresh auto` passa a ser um limiar fixo de 6 dB acima do floor em vez da tabela por SF (8 a 16 dB); a variação do floor não depende do SF. `set int.thresh auto` é aceite na CLI. Num T114 a 433.175 MHz com uma portadora a +7 dB sobre o floor, a versão anterior adiou 0 de 12 emissões; esta adiou 5 de 6.
+
+- RÁDIO: A verificação de canal ocupado (listen before talk) lê o RSSI três vezes, com 4 ms de intervalo, e considera o canal ocupado se qualquer leitura exceder o limiar. Uma única leitura caía num mínimo do sinal interferente e deixava passar emissões com o canal ocupado.
+
+- RÁDIO: O cálculo do noise floor ignora as amostras RSSI de `-127` dBm. O SX1262 devolve `-127` durante alguns ms depois de `startReceive()` ou de uma emissão, antes de ter uma medição real; o upstream incluía esse valor na média e baixava o floor até 1 dB na janela seguinte.
 
 - CLIENTE: A página inicial do GPS agora fica oculta no carrossel quando nenhum GPS é detectado na porta série no arranque, em vez de aparecer sempre quando `ENV_INCLUDE_GPS` está ativado.
 - REPETIDOR: Corrigido o envio de flood adverts: agora respeita o `default_scope` e o modo de hash de caminho (`path_hash_mode` nas preferências).
