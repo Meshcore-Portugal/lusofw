@@ -62,6 +62,8 @@ main@d92964352441e53b93e8667b802e04f6e072b39e
 
 ### Correções
 
+- RÁDIO: O noise floor passa a ser a mediana das últimas 30 janelas de 2 s. Com a média da última janela, um sinal interferente contínuo subia o floor e a verificação de canal deixava de o ver ao fim de 2 s. `int.thresh auto` passa a ser um limiar fixo de 6 dB acima do floor em vez da tabela por SF (8 a 16 dB); a variação do floor não depende do SF. `set int.thresh auto` é aceite na CLI. Num T114 a 433.175 MHz com uma portadora a +7 dB sobre o floor, a versão anterior adiou 0 de 12 emissões; esta adiou 5 de 6.
+
 - RÁDIO: A verificação de canal ocupado (listen before talk) lê o RSSI três vezes, com 4 ms de intervalo, e considera o canal ocupado se qualquer leitura exceder o limiar. Uma única leitura caía num mínimo do sinal interferente e deixava passar emissões com o canal ocupado.
 
 - RÁDIO: O cálculo do noise floor ignora as amostras RSSI de `-127` dBm. O SX1262 devolve `-127` durante alguns ms depois de `startReceive()` ou de uma emissão, antes de ter uma medição real; o upstream incluía esse valor na média e baixava o floor até 1 dB na janela seguinte.

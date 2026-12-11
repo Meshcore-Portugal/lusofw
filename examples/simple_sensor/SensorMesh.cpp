@@ -340,9 +340,7 @@ uint32_t SensorMesh::getDirectRetransmitDelay(const mesh::Packet* packet) {
 }
 #if defined(LUSOFW_RADIO_AUTO_THRESH)
 int SensorMesh::getInterferenceThreshold() const {
-  // resolve against the LIVE SF so `tempradio` windows are tracked correctly
-  return InterferenceAuto::resolve(_prefs.interference_threshold,
-                                   radio_driver.getSpreadingFactor());
+  return InterferenceAuto::resolve(_prefs.interference_threshold);
 }
 #endif
 bool SensorMesh::getCADEnabled() const {

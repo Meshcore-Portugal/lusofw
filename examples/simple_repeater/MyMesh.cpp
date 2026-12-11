@@ -1235,9 +1235,7 @@ void MyMesh::setTxPower(int8_t power_dbm) {
 
 #if defined(LUSOFW_RADIO_AUTO_THRESH)
 int MyMesh::getInterferenceThreshold() const {
-  // resolve against the LIVE SF so `tempradio` windows are tracked correctly
-  return InterferenceAuto::resolve(_prefs.interference_threshold,
-                                   radio_driver.getSpreadingFactor());
+  return InterferenceAuto::resolve(_prefs.interference_threshold);
 }
 #endif
 

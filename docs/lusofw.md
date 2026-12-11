@@ -115,7 +115,7 @@ The clock may move forward or backward. Rate limiters re-anchor when the clock s
 
 Build flag: `LUSOFW_RADIO_AUTO_THRESH`. Code: `src/lusofw/InterferenceAuto.h`. Applies to repeater, room server, sensor and companion.
 
-`set int.thresh 255` (shown as `auto`) derives the RSSI listen-before-talk threshold from the live spreading factor: SF7 8 dB, SF8 10 dB, SF9 11 dB, SF10 14 dB, SF11 and SF12 16 dB above the noise floor.
+`set int.thresh 255` or `set int.thresh auto` (shown as `auto`) sets the RSSI listen-before-talk threshold to 6 dB above the noise floor. Earlier builds used a table by spreading factor (8 to 16 dB). On the bench the floor jitter is the same at every SF, about 1 dB either side, so the table only made the check less sensitive at high SF. On an idle channel the samples stay within 2 dB of the floor, so 6 dB gave no false busy verdicts on the bench.
 
 Upstream's companion firmware stores `int.thresh` with a default of `0` (off). lusofw applies it and defaults it to `auto`. Repeaters get `auto` through the migration. Room server and sensor keep upstream's default of `0` but accept `255`.
 
@@ -125,6 +125,9 @@ The threshold is measured against a noise floor the radio keeps from RSSI sample
 
 - Samples of `-127` dBm are ignored. The SX1262 returns `-127` from `getRSSI()` for a few ms after `startReceive()` or a transmission, before it has a real measurement. Upstream averages them in, which pulls the floor down by up to 1 dB for the next 2 s window.
 - The busy check reads RSSI three times, 4 ms apart, and declares the channel busy if any read is over the threshold. One read lands in a dip of the interferer often enough that upstream's single read lets a packet through on a channel that is busy. On the bench, with a CW interferer and 12 transmissions per run, free verdicts given within 300 ms of an above-threshold sample went from 3 to 1. The remaining wrong verdicts come from the floor absorbing the interferer, which the median floor fixes.
+- The floor is the median of the last 30 window means (one window every 2 s, 60 s total). Upstream uses the latest window mean, so a steady interferer raises the floor and after one window the check no longer sees it. With the median a carrier has to stay on for over 30 s before it moves the floor. The first window after boot or an AGC reset seeds the floor and does not enter the ring, so the AGC settle period does not pin the median low.
+
+Bench result with a T114 repeater at 433.175 MHz and a CW interferer in 3 s bursts, `int.thresh auto`: upstream's floor and the SF table deferred 0 of 12 transmissions at +4 to +10 dB over the floor. The median floor with 6 dB deferred 3 of 3 at +9 to +10 dB and 5 of 6 at +7 dB, with the transmission following the end of the burst, and still 0 of 6 at +4 to +6 dB.
 
 ## Loop detection
 
