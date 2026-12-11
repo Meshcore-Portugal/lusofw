@@ -119,6 +119,12 @@ Build flag: `LUSOFW_RADIO_AUTO_THRESH`. Code: `src/lusofw/InterferenceAuto.h`. A
 
 Upstream's companion firmware stores `int.thresh` with a default of `0` (off). lusofw applies it and defaults it to `auto`. Repeaters get `auto` through the migration. Room server and sensor keep upstream's default of `0` but accept `255`.
 
+### Noise floor
+
+The threshold is measured against a noise floor the radio keeps from RSSI samples. Code: `src/helpers/radiolib/RadioLibWrappers.cpp`.
+
+- Samples of `-127` dBm are ignored. The SX1262 returns `-127` from `getRSSI()` for a few ms after `startReceive()` or a transmission, before it has a real measurement. Upstream averages them in, which pulls the floor down by up to 1 dB for the next 2 s window.
+
 ## Loop detection
 
 Upstream ships `loop.detect` at `minimal`. lusofw sets it to `moderate` on every version change. Moderate stops forwarding a flood packet whose path already contains the repeater's own hash twice (1-byte hashes) or once (2- and 3-byte hashes).
