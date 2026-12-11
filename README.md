@@ -51,6 +51,7 @@ Hardware listen-before-talk (`cad`) is off in both firmwares. The RS232 and ESP-
 | [Duty-cycle window](docs/lusofw.md#duty-cycle-window) | Airtime in any 1 h window stays within the duty cycle; upstream allowed about twice the limit. `set dutycycle` accepts 10-100% | all |
 | [TX queue expiry](docs/lusofw.md#core-packet-handling) | Drops packets queued longer than 60 s | all |
 | [CAD retry jitter](docs/lusofw.md#core-packet-handling) | Busy-channel retry is random 120 to 360 ms instead of 3 fixed steps | all |
+| [RSSI listen-before-talk](docs/lusofw.md#noise-floor) | Noise floor is the median of the last 60 s and ignores stale samples, so a carrier of under 30 s doesn't hide inside it; the busy check takes the worst of 3 reads. With `int.thresh` set, the node waits for a non-LoRa carrier to end instead of transmitting over it (12/12 → 0/12 on the bench) | all |
 | [Packet filter](docs/lusofw.md#core-packet-handling) | Drops received frames whose LoRa header skipped the CRC check, and encrypted packets whose ciphertext isn't a multiple of 16 bytes | all |
 | [Advert location fallback](docs/lusofw.md#location-in-adverts) | With the `share` policy and no GPS fix, adverts use the `set lat` / `set lon` position instead of 0,0 | repeater, room, sensor |
 | [Neighbour expiry](docs/lusofw.md#neighbours) | Forgets neighbours not heard for 48 h | repeater |

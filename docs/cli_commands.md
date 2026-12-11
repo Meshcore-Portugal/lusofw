@@ -614,13 +614,13 @@ This document provides an overview of CLI commands that can be sent to MeshCore 
 - `get int.thresh`
 - `set int.thresh <value>`
 
-**Description:** When non-zero, the radio defers transmitting whenever the instantaneous RSSI exceeds the measured noise floor by this many dB (RSSI-based listen-before-talk). Runs independently of `cad` — either, both, or none may be active.
+**Description:** When non-zero, the radio defers transmitting whenever RSSI exceeds the measured noise floor by this many dB (RSSI-based listen-before-talk). The check reads RSSI three times, 4 ms apart, and treats the channel as busy if any read is over the threshold. Runs independently of `cad` — either, both, or none may be active.
 
 **Parameters:**
 - `value`:
   - `0`: disabled (default)
   - `1`–`254`: fixed threshold in dB above the noise floor
-  - `255` (`auto`): derive the threshold from the current spreading factor (SF7→8, SF8→10, SF9→11, SF10→14, SF11/12→16 dB above the noise floor). Re-evaluated every ~2 s, so runtime SF changes (`tempradio`) and their auto-revert are followed automatically.
+  - `255` or `auto` (shown as `auto`): 6 dB above the noise floor. The floor is the median of the last 30 two-second windows, so a carrier that stays on for less than 30 s does not raise it. See [docs/lusofw.md](lusofw.md#interference-threshold-auto-mode).
 
 **Default:** `auto` on repeaters and companions, `0` on room servers and sensors
 
