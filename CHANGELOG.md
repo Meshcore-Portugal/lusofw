@@ -1,6 +1,6 @@
 # Changelog
 
-## [v2026.11.1-rc1] - Unreleased
+## [Unreleased]
 
 Based on MeshCore v1.18.0
 main@81dbae592ffad40b4212bc0b37e82b38da08f4bc
