@@ -335,12 +335,10 @@ void Dispatcher::checkSend() {
       _err_flags |= ERR_EVENT_CAD_TIMEOUT;
 
       MESH_DEBUG_PRINTLN("%s Dispatcher::checkSend(): CAD busy max duration reached!", getLogDateTime());
-      // channel activity has gone on too long... (Radio might be in a bad state)
-      // force the pending transmit below...
-    } else {
-      next_tx_time = futureMillis(getCADFailRetryDelay());
-      return;
+      cad_busy_start = _ms->getMillis();
     }
+    next_tx_time = futureMillis(getCADFailRetryDelay());
+    return;
   }
   cad_busy_start = 0;  // reset busy state
 
