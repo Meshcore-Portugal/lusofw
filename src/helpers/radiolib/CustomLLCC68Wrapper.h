@@ -2,7 +2,6 @@
 
 #include "CustomLLCC68.h"
 #include "RadioLibWrappers.h"
-#include <lusofw/PacketFilter.h>
 #include "SX126xReset.h"
 
 class CustomLLCC68Wrapper : public RadioLibWrapper {
@@ -21,6 +20,11 @@ public:
 
   }
 
+  bool lastRxHadCRC() override {
+    bool crc = true;
+    ((CustomLLCC68 *)_radio)->getLoRaRxHeaderInfo(NULL, &crc);
+    return crc;
+  }
   bool isReceivingPacket() override { 
     return ((CustomLLCC68 *)_radio)->isReceiving();
   }
@@ -29,9 +33,6 @@ public:
   }
   float getLastRSSI() const override { return ((CustomLLCC68 *)_radio)->getRSSI(); }
   float getLastSNR() const override { return ((CustomLLCC68 *)_radio)->getSNR(); }
-#if defined(LUSOFW_PACKET_FILTER)
-  bool lastRxHasCRC() override { return PacketFilter::headerHasCRC((CustomLLCC68 *)_radio); }
-#endif
 
   float packetScore(float snr, int packet_len) override {
     int sf = ((CustomLLCC68 *)_radio)->spreadingFactor;
@@ -39,8 +40,9 @@ public:
   }
   uint8_t getSpreadingFactor() const override { return ((CustomLLCC68 *)_radio)->spreadingFactor; }
 
-  void doResetAGC() override { sx126xResetAGC((SX126x *)_radio); }
+  void doResetAGC() override { sx126xResetAGC((SX126x *)_radio, getRxBoostedGainMode()); }
 
+  bool supportsRxBoostedGain() const override { return true; }
   bool setRxBoostedGainMode(bool en) override {
     return ((CustomLLCC68 *)_radio)->setRxBoostedGainMode(en) == RADIOLIB_ERR_NONE;
   }

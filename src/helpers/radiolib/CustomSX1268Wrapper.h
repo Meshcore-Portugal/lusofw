@@ -2,7 +2,6 @@
 
 #include "CustomSX1268.h"
 #include "RadioLibWrappers.h"
-#include <lusofw/PacketFilter.h>
 #include "SX126xReset.h"
 
 #ifndef USE_SX1268
@@ -24,6 +23,11 @@ public:
     ((CustomSX1268 *)_radio)->setMaxPayloadMillis(pm.payloadMillis);
   }
 
+  bool lastRxHadCRC() override {
+    bool crc = true;
+    ((CustomSX1268 *)_radio)->getLoRaRxHeaderInfo(NULL, &crc);
+    return crc;
+  }
   bool isReceivingPacket() override { 
     return ((CustomSX1268 *)_radio)->isReceiving();
   }
@@ -32,9 +36,6 @@ public:
   }
   float getLastRSSI() const override { return ((CustomSX1268 *)_radio)->getRSSI(); }
   float getLastSNR() const override { return ((CustomSX1268 *)_radio)->getSNR(); }
-#if defined(LUSOFW_PACKET_FILTER)
-  bool lastRxHasCRC() override { return PacketFilter::headerHasCRC((CustomSX1268 *)_radio); }
-#endif
 
   float packetScore(float snr, int packet_len) override {
     int sf = ((CustomSX1268 *)_radio)->spreadingFactor;
@@ -42,6 +43,7 @@ public:
   }
   uint8_t getSpreadingFactor() const override { return ((CustomSX1268 *)_radio)->spreadingFactor; }
 
+  bool supportsRxBoostedGain() const override { return true; }
   bool setRxBoostedGainMode(bool en) override {
     return ((CustomSX1268 *)_radio)->setRxBoostedGainMode(en) == RADIOLIB_ERR_NONE;
   }
