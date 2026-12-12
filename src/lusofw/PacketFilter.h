@@ -14,8 +14,8 @@
  * repeater then forwards it with a fresh, valid CRC and every node downstream
  * accepts it. Two checks stop that:
  *
- *  1. headerHasCRC(): drop a frame whose received header says "no CRC".
- *     MeshCore always transmits with CRC on, so no valid frame is lost.
+ *  1. Upstream's RadioLibWrapper::lastRxHadCRC() (always on since v1.19.0)
+ *     drops a frame whose received header says "no CRC".
  *  2. isCipherAligned(): drop an encrypted packet whose ciphertext is not a
  *     whole number of AES blocks. Catches damage done upstream, before the
  *     packet reached us (a wrong header length shifts the payload size).
@@ -25,16 +25,6 @@
  * only that node's check 1 (or a MAC we can verify) catches it.
  */
 namespace PacketFilter {
-  // RadioLib's getLoRaRxHeaderInfo() lives on each chip class, not on
-  // PhysicalLayer, so each wrapper calls this with its concrete radio type.
-  // Fail closed: a frame is accepted only when the driver reports success
-  // (RADIOLIB_ERR_NONE == 0) and the header carries the CRC flag. MeshCore
-  // always runs explicit headers, so RADIOLIB_ERR_WRONG_MODEM never fires.
-  template <class R> bool headerHasCRC(R* radio) {
-    bool crc = false;
-    return radio->getLoRaRxHeaderInfo(nullptr, &crc) == 0 && crc;
-  }
-
   // true for non-encrypted payload types and for block-aligned ciphertext.
   bool isCipherAligned(const mesh::Packet* pkt);
 }
