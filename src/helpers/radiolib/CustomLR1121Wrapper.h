@@ -2,7 +2,6 @@
 
 #include "CustomLR1121.h"
 #include "RadioLibWrappers.h"
-#include <lusofw/PacketFilter.h>
 #include "LR11x0Reset.h"
 
 class CustomLR1121Wrapper : public RadioLibWrapper {
@@ -21,6 +20,11 @@ public:
   }
 
   void doResetAGC() override { lr11x0ResetAGC((LR11x0 *)_radio, ((CustomLR1121 *)_radio)->getFreqMHz(), getRxBoostedGainMode()); }
+  bool lastRxHadCRC() override {
+    bool crc = true;
+    ((CustomLR1121 *)_radio)->getLoRaRxHeaderInfo(NULL, &crc);
+    return crc;
+  }
   bool isReceivingPacket() override {
     return ((CustomLR1121 *)_radio)->isReceiving();
   }
@@ -42,12 +46,10 @@ public:
 
   float getLastRSSI() const override { return ((CustomLR1121 *)_radio)->getRSSI(); }
   float getLastSNR() const override { return ((CustomLR1121 *)_radio)->getSNR(); }
-#if defined(LUSOFW_PACKET_FILTER)
-  bool lastRxHasCRC() override { return PacketFilter::headerHasCRC((CustomLR1121 *)_radio); }
-#endif
 
   uint8_t getSpreadingFactor() const override { return ((CustomLR1121 *)_radio)->getSpreadingFactor(); }
   
+  bool supportsRxBoostedGain() const override { return true; }
   bool setRxBoostedGainMode(bool en) override {
     return ((CustomLR1121 *)_radio)->setRxBoostedGainMode(en) == RADIOLIB_ERR_NONE;
   }

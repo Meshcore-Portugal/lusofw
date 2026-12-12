@@ -17,14 +17,6 @@ mesh::Packet make(uint8_t type, int payload_len) {
   return p;
 }
 
-struct FakeRadio {
-  bool crc; int16_t rc;
-  int16_t getLoRaRxHeaderInfo(uint8_t*, bool* hasCRC) {
-    *hasCRC = crc;  // a failing driver may still have written the out-param
-    return rc;
-  }
-};
-
 TEST(PacketFilter, AlignedCiphertextPasses) {
   // prefix + MAC(2) + 16*n
   mesh::Packet a = make(PAYLOAD_TYPE_GRP_TXT, 1 + 2 + 32), b = make(PAYLOAD_TYPE_TXT_MSG, 2 + 2 + 16),
@@ -75,13 +67,6 @@ TEST(PacketFilter, FieldLogFrameDropped) {
   p.payload_len = strlen(hex) / 2;
   for (int i = 0; i < p.payload_len; i++) sscanf(hex + 2 * i, "%2hhx", &p.payload[i]);
   EXPECT_FALSE(PacketFilter::isCipherAligned(&p));
-}
-
-TEST(PacketFilter, HeaderCRCFlag) {
-  FakeRadio on{true, 0}, off{false, 0}, err{true, -20};
-  EXPECT_TRUE(PacketFilter::headerHasCRC(&on));
-  EXPECT_FALSE(PacketFilter::headerHasCRC(&off));
-  EXPECT_FALSE(PacketFilter::headerHasCRC(&err));  // error wins even if crc was set
 }
 
 }  // namespace

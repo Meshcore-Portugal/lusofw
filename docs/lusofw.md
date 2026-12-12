@@ -1,6 +1,6 @@
 # How lusofw differs from MeshCore
 
-This page lists every behaviour change lusofw makes on top of upstream MeshCore. The current base is MeshCore v1.18.0 (`81dbae59`). The [README](../README.md#differences-from-upstream) has the summary tables; each section here explains one row. A PR that changes one of these behaviours updates this page and the README tables too.
+This page lists every behaviour change lusofw makes on top of upstream MeshCore. The current base is MeshCore v1.19.0 (`a2921870`). The [README](../README.md#differences-from-upstream) has the summary tables; each section here explains one row. A PR that changes one of these behaviours updates this page and the README tables too.
 
 Unless stated otherwise, a change applies to the repeater firmware only. Companion, room server and sensor firmware keep upstream behaviour except where a section says so.
 
@@ -149,7 +149,7 @@ These apply to every firmware type, since they live in `src/`.
 
 - Outbound packets that wait in the TX queue longer than 60 s are dropped and removed from the dedup table, so a later copy can still be relayed. Override with `MAX_PACKET_QUEUE_AGE_MS`.
 - After a busy channel the retry delay is a random value from 120 to 360 ms. Upstream picks 120, 240 or 360 ms, which can keep nearby nodes in lock-step.
-- With `LUSOFW_PACKET_FILTER` (on by default), received packets get two extra checks. Code: `src/lusofw/PacketFilter.cpp`. The LoRa header has only a 5-bit checksum, so a damaged header can clear its CRC flag. SX126x, LR11x0 and LR2021 radios then skip the payload CRC, and RadioLib returns the damaged payload as valid. The node drops any frame whose header says it has no CRC, since MeshCore always sends one. A driver error while reading the header also drops the frame; the filter fails closed. It also drops encrypted packets whose ciphertext isn't a multiple of 16 bytes, because AES always pads to a full block. That check runs before the direct-forward step, so a repeater doesn't relay a transit packet it would never decrypt itself, and only applies to payload version 1. It catches packets damaged before they reached this node. It can't catch a flipped bit that keeps the length intact.
+- Upstream MeshCore 1.19.0 drops any frame whose LoRa header says it has no CRC, since MeshCore always sends one. The LoRa header has only a 5-bit checksum, so a damaged header can clear its CRC flag; SX126x, LR11x0 and LR2021 radios then skip the payload CRC and RadioLib returns the damaged payload as valid. This check is always on. With `LUSOFW_PACKET_FILTER` (on by default), received packets get one more check. Code: `src/lusofw/PacketFilter.cpp`. The node drops encrypted packets whose ciphertext isn't a multiple of 16 bytes, because AES always pads to a full block. That check runs before the direct-forward step, so a repeater doesn't relay a transit packet it would never decrypt itself, and only applies to payload version 1. It catches packets damaged before they reached this node. It can't catch a flipped bit that keeps the length intact.
 
 The packet pool also ignores null packets and logs a possible double free.
 
