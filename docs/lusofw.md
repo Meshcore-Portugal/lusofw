@@ -119,6 +119,12 @@ Build flag: `LUSOFW_RADIO_AUTO_THRESH`. Code: `src/lusofw/InterferenceAuto.h`. A
 
 Upstream's companion firmware stores `int.thresh` with a default of `0` (off). lusofw applies it and defaults it to `auto`. Repeaters get `auto` through the migration. Room server and sensor keep upstream's default of `0` but accept `255`.
 
+### Busy-channel timeout
+
+The dispatcher no longer forces a transmission after four seconds of continuous busy verdicts. It records `ERR_EVENT_CAD_TIMEOUT`, restarts that diagnostic timer, and retries after the usual 120–360 ms delay. The packet stays queued until the channel clears or normal queue expiry removes it. A persistently busy or faulty receiver can therefore prevent transmission; the timeout is not a radio recovery mechanism.
+
+Measured with an RTL-SDR on two WSL3 boards at 433.175 MHz. An SF9 companion, with RSSI detection on and CAD off or on, queued an advert while a generator sent a 200-byte SF10 packet (5.48 s on air) whose preamble the companion had missed. The TX start and end of both radios were read from the IQ samples. Before the change, the advert started inside the generator packet in 9/10 trials with each setting, overlapping it by 12–260 ms. With the change, 0/10 with each setting; every advert started 18–490 ms after the generator's TX ended. The earlier serial-timestamp runs had reached the same verdicts (7/10 and 9/10 before, 0/10 and 0/10 after), including six RSSI+CAD trials at 433.375 MHz with live traffic. The patched repeater has not been hardware-validated. CAD defaults and scan parameters are unchanged. The two figures for this run are attached to the pull request that introduced the change.
+
 ### Noise floor
 
 The threshold is measured against a noise floor the radio keeps from RSSI samples. Code: `src/helpers/radiolib/RadioLibWrappers.cpp`.
