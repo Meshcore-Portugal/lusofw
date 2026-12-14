@@ -134,6 +134,13 @@ jobs:
           - Xiao_S3_WIO_repeater
           - Xiao_S3_WIO_repeater_bridge_espnow
           - Xiao_S3_WIO_repeater_bridge_rs232
+          # Flash-erase tools, one per supported nRF52 board (variants/flash_erase)
+          - Heltec_t114_flash_erase
+          - Promicro_flash_erase
+          - rak3401_flash_erase
+          - rak4631_flash_erase
+          - SenseCap_Solar_flash_erase
+          - Xiao_nrf52_flash_erase
     steps:
       - name: Clone repository
         uses: actions/checkout@v6
