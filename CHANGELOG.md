@@ -28,6 +28,7 @@ main@a2921870ce519bc05db29e1a8aa6d717ba19624c
 #### Build e Configuração
 
 - BUILD: Removidos os nomes de advert específicos de cada variant. Repeaters, room servers e sensores usam `lusofw-<FIRMWARE_VERSION>` como nome inicial.
+- BUILD: Cada release inclui um UF2 de apagamento de flash para as placas nRF52 suportadas: Heltec T114, ProMicro, RAK3401, RAK4631, SenseCAP Solar e Xiao nRF52. Copiado para a drive UF2, apaga a flash interna de `0xD4000` até ao bootloader em `0xF4000`, onde estão os dois sistemas de ficheiros. Nas placas com flash QSPI, apaga também todo o chip externo. No fim, reinicia para a drive UF2, pronto para uma instalação limpa.
 - BUILD: Adicionado o ambiente `heltec_v4_r8_repeater_bridge_espnow` para o repetidor Heltec V4 R8 com ponte ESP-NOW.
 - DEVCONTAINER: Adicionados GitHub CLI e extensão C/C++; atualizadas a configuração e as extensões do Claude Code.
 
