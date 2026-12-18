@@ -64,6 +64,8 @@ public:
   virtual uint8_t getStartupReason() const = 0;
   virtual bool getBootloaderVersion(char* version, size_t max_len) { return false; }
   virtual bool startOTAUpdate(const char* id, char reply[]) { return false; }   // not supported
+  virtual bool startRadioDFU(char reply[]) { return false; }   // GDFU radio OTA; not supported
+  virtual bool radioDFUStatus(char reply[]) { return false; }  // GDFU target diagnostics; not supported
 
   // Power management interface (boards with power management override these)
   virtual bool isPwrMgtInitialised() const { return false; }
