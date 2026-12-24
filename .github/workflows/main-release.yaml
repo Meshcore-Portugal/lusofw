@@ -88,6 +88,7 @@ jobs:
         firmware:
           - Heltec_t114_companion_radio_ble
           - Heltec_t114_repeater
+          - Heltec_t114_repeater_bridge_nrf52
           - Heltec_t114_repeater_bridge_rs232
           - Heltec_t114_without_display_repeater
           - Heltec_t114_without_display_repeater_bridge_rs232
@@ -113,6 +114,7 @@ jobs:
           - LilyGo_TLora_V2_1_1_6_repeater_bridge_espnow
           - LilyGo_TLora_V2_1_1_6_repeater_bridge_rs232
           - ProMicro_repeater
+          - ProMicro_repeater_bridge_nrf52
           - ProMicro_repeater_bridge_rs232_serial1
           - RAK_3112_repeater
           - RAK_3112_repeater_bridge_espnow
