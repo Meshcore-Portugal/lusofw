@@ -320,6 +320,9 @@ void CommonCLI::handleCommand(uint32_t sender_timestamp, char* command, char* re
 #endif
       if (!_board->startOTAUpdate(_prefs->node_name, reply)) {
         strcpy(reply, "Error");
+#ifdef WITH_NRF52_WIRELESS_BRIDGE
+        _callbacks->setBridgeState(_prefs->bridge_enabled);  // OTA did not start, resume bridging
+#endif
       }
     } else if (memcmp(command, "clock", 5) == 0) {
       uint32_t now = getRTCClock()->getCurrentTime();
@@ -825,8 +828,9 @@ void CommonCLI::handleSetCmd(uint32_t sender_timestamp, char* command, char* rep
 #endif
 #ifdef WITH_NRF52_WIRELESS_BRIDGE
   } else if (memcmp(config, "bridge.txpower ", 15) == 0) {
-    int dbm = atoi(&config[15]);
-    if (dbm >= NRF52RadioBridge::MIN_TX_POWER && dbm <= NRF52RadioBridge::MAX_TX_POWER) {
+    char* end;
+    long dbm = strtol(&config[15], &end, 10);
+    if (end != &config[15] && *end == 0 && dbm >= NRF52RadioBridge::MIN_TX_POWER && dbm <= NRF52RadioBridge::MAX_TX_POWER) {
       _prefs->bridge_tx_power = (int8_t)dbm;
       _callbacks->restartBridge();
       savePrefs();

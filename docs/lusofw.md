@@ -179,7 +179,17 @@ Build flag: none. Code: `StrHelper::parseUInt` in `src/helpers/TxtDataHelpers.h`
 
 Upstream reads most numeric arguments with `atoi()`, which turns `abc` into 0 and `12x` into 12. `set flood.max 256` also wraps to 0. The CLI replies `OK` and the repeater stops relaying floods.
 
-lusofw accepts only a whole decimal number inside the command's range. For anything else it returns an error and keeps the old value. This covers `flood.max`, `flood.max.unscoped`, `flood.max.advert`, `flood.advert.interval`, `advert.interval`, `bridge.delay`, `bridge.baud`, `bridge.channel`, `extra.sf`, `tempradio` (SF, CR and minutes) and `setperm`. `setperm <pubkey>` followed by a space and no number still removes the entry.
+lusofw accepts only a whole decimal number (`bridge.txpower` also takes a minus sign) inside the command's range. For anything else it returns an error and keeps the old value. This covers `flood.max`, `flood.max.unscoped`, `flood.max.advert`, `flood.advert.interval`, `advert.interval`, `bridge.delay`, `bridge.baud`, `bridge.channel`, `bridge.txpower`, `extra.sf`, `tempradio` (SF, CR and minutes) and `setperm`. `setperm <pubkey>` followed by a space and no number still removes the entry.
+
+## nRF52 wireless bridge
+
+The `*_repeater_bridge_nrf52` builds link nearby repeaters through the nRF52's own 2.4 GHz radio. The repeaters can use different LoRa settings. The code is a port of [meshcore-dev/MeshCore#3514](https://github.com/meshcore-dev/MeshCore/pull/3514). It cannot talk to ESP-NOW bridges, because the nRF52 radio cannot send or receive Wi-Fi frames.
+
+Both ends need the same `bridge.channel` and `bridge.secret`. `bridge.txpower` sets the 2.4 GHz power. See [CLI commands](cli_commands.md) for the ranges. The bridge does not acknowledge or resend frames, so a collision loses the packet.
+
+BLE and the bridge share one radio. `start ota` stops the bridge first. If OTA does not start, lusofw starts the bridge again. The upstream PR leaves it off.
+
+Builds exist for RAK4631, RAK3401, Heltec T114, Heltec T096, Xiao nRF52, SenseCAP Solar, ProMicro and Wio Tracker L1.
 
 ## Neighbours
 
@@ -195,7 +205,7 @@ With the `share` policy, adverts carry the GPS position. If there is no GPS fix 
 - `ENABLE_ADVERT_ON_BOOT` is off: repeaters, room servers and sensors do not advertise on boot.
 - GPS is removed from most variants. ThinkNode M4 builds keep it, as do the Heltec T114, SenseCAP MeshTracker X1, SenseCAP Solar P1, Seeed T1000-E, Wio Tracker L1, ThinkNode M8 and Muzi Base superIO companion builds.
 - Sensor drivers are cut to AHTx0, BME280, BMP280 and INA3221. SHTC3 is added on RAK4631 and RAK3112 (RAK1901). Upstream also builds SHT4x, LPS22HB, INA219, INA226, INA260, MLX90614, VL53L0X, BME680 and BMP085.
-- Extra build targets: Heltec V4 RS232 bridge, Heltec V4 R8 ESP-NOW bridge, SenseCap Solar RS232 bridge. The bridges themselves are upstream code.
+- Extra build targets: Heltec V4 RS232 bridge, Heltec V4 R8 ESP-NOW bridge, SenseCap Solar RS232 bridge. The bridges themselves are upstream code. The [nRF52 wireless bridge](#nrf52-wireless-bridge) has its own targets.
 - `MESH_DEBUG` and `LUSOFW_RADIO_DEBUG` are on in `platformio.ini`. Release builds strip them with `DISABLE_DEBUG=1`.
 - `LUSOFW_STEALTH_MODE` (off by default) makes a repeater ignore node discovery requests.
 - Each supported nRF52 board has a flash-erase UF2, built by the `<Board>_flash_erase` envs in `variants/flash_erase/platformio.ini`. The boards are Heltec T114, ProMicro, RAK3401, RAK4631, SenseCAP Solar and Xiao nRF52. Copy the file to the UF2 drive and it erases internal flash from `0xD4000` up to the bootloader at `0xF4000`, which holds both file systems. On boards with QSPI flash it also erases the whole external chip. It then reboots into the UF2 drive, ready for a clean firmware install. Every release ships these files. Add a board to the env file when lusofw starts building firmware for it.
