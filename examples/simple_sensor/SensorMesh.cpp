@@ -563,8 +563,8 @@ void SensorMesh::handleCommand(ClientInfo* from, uint32_t sender_timestamp, char
       *sp++ = 0;   // replace space with null terminator
 
       if (mesh::Utils::fromHex(pubkey, hex_len / 2, hex)) {
-        uint8_t perms = atoi(sp);
-        if (acl.applyPermissions(self_id, pubkey, hex_len / 2, perms)) {
+        uint32_t perms = 0;   // omitted: removes the entry
+        if ((StrHelper::isBlank(sp) || StrHelper::parseUInt(sp, 0, 255, perms)) && acl.applyPermissions(self_id, pubkey, hex_len / 2, perms)) {
           dirty_contacts_expiry = futureMillis(LAZY_CONTACTS_WRITE_DELAY);   // trigger acl.save()
           strcpy(reply, "OK");
         } else {

@@ -19,4 +19,20 @@ public:
   static const char* ftoa3(float f); //Converts float to string with 3 decimal places
   static bool isBlank(const char* str);
   static uint32_t fromHex(const char* src);
+
+  // Strict decimal parser for CLI arguments: true only if the whole text is one number from
+  // min to max (blanks around it are ignored). Otherwise `out` is left untouched.
+  static bool parseUInt(const char* s, uint32_t min, uint32_t max, uint32_t& out) {
+    while (*s == ' ') s++;
+    if (*s < '0' || *s > '9') return false;
+    uint64_t n = 0;
+    for (; *s >= '0' && *s <= '9'; s++) {
+      n = n * 10 + (*s - '0');
+      if (n > max) return false;
+    }
+    while (*s == ' ') s++;
+    if (*s || n < min) return false;
+    out = (uint32_t)n;
+    return true;
+  }
 };

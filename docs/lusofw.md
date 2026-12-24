@@ -173,6 +173,14 @@ A node can still spend the whole hour's allowance in one burst. It then stays si
 
 `set dutycycle` accepts 10-100%. The firmware clamps `af` to 0-9 on load, so lower values reverted to 10% on reboot.
 
+## CLI numbers
+
+Build flag: none. Code: `StrHelper::parseUInt` in `src/helpers/TxtDataHelpers.h`.
+
+Upstream reads most numeric arguments with `atoi()`, which turns `abc` into 0 and `12x` into 12. `set flood.max 256` also wraps to 0. The CLI replies `OK` and the repeater stops relaying floods.
+
+lusofw accepts only a whole decimal number inside the command's range. For anything else it returns an error and keeps the old value. This covers `flood.max`, `flood.max.unscoped`, `flood.max.advert`, `flood.advert.interval`, `advert.interval`, `bridge.delay`, `bridge.baud`, `bridge.channel`, `extra.sf`, `tempradio` (SF, CR and minutes) and `setperm`. `setperm <pubkey>` followed by a space and no number still removes the entry.
+
 ## Neighbours
 
 Repeater neighbours not heard for 48 hours are removed from the list.

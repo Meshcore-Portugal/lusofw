@@ -353,12 +353,12 @@ void CommonCLI::handleCommand(uint32_t sender_timestamp, char* command, char* re
       int num = mesh::Utils::parseTextParts(tmp, parts, 5);
       float freq  = num > 0 ? strtof(parts[0], nullptr) : 0.0f;
       float bw    = num > 1 ? strtof(parts[1], nullptr) : 0.0f;
-      uint8_t sf  = num > 2 ? atoi(parts[2]) : 0;
-      uint8_t cr  = num > 3 ? atoi(parts[3]) : 0;
-      int temp_timeout_mins  = num > 4 ? atoi(parts[4]) : 0;
-      if (freq >= 150.0f && freq <= 2500.0f && sf >= 5 && sf <= 12 && cr >= 5 && cr <= 8 && bw >= 7.0f && bw <= 500.0f && temp_timeout_mins > 0) {
+      uint32_t sf, cr, temp_timeout_mins;
+      if (num > 4 && StrHelper::parseUInt(parts[2], 5, 12, sf) && StrHelper::parseUInt(parts[3], 5, 8, cr)
+          && StrHelper::parseUInt(parts[4], 1, INT32_MAX, temp_timeout_mins)
+          && freq >= 150.0f && freq <= 2500.0f && bw >= 7.0f && bw <= 500.0f) {
         _callbacks->applyTempRadioParams(freq, bw, sf, cr, temp_timeout_mins);
-        sprintf(reply, "OK - temp params for %d mins", temp_timeout_mins);
+        sprintf(reply, "OK - temp params for %d mins", (int)temp_timeout_mins);
       } else {
         strcpy(reply, "Error, invalid params");
       }
@@ -563,8 +563,8 @@ void CommonCLI::handleSetCmd(uint32_t sender_timestamp, char* command, char* rep
     savePrefs();
     strcpy(reply, "OK");
   } else if (memcmp(config, "flood.advert.interval ", 22) == 0) {
-    int hours = _atoi(&config[22]);
-    if ((hours > 0 && hours < 3) || (hours > 168)) {
+    uint32_t hours;
+    if (!StrHelper::parseUInt(&config[22], 0, 168, hours) || (hours > 0 && hours < 3)) {
       strcpy(reply, "Error: interval range is 3-168 hours");
     } else {
       _prefs->flood_advert_interval = (uint8_t)(hours);
@@ -573,8 +573,8 @@ void CommonCLI::handleSetCmd(uint32_t sender_timestamp, char* command, char* rep
       strcpy(reply, "OK");
     }
   } else if (memcmp(config, "advert.interval ", 16) == 0) {
-    int mins = _atoi(&config[16]);
-    if ((mins > 0 && mins < MIN_LOCAL_ADVERT_INTERVAL) || (mins > 240)) {
+    uint32_t mins;
+    if (!StrHelper::parseUInt(&config[16], 0, 240, mins) || (mins > 0 && mins < MIN_LOCAL_ADVERT_INTERVAL)) {
       sprintf(reply, "Error: interval range is %d-240 minutes", MIN_LOCAL_ADVERT_INTERVAL);
     } else {
       _prefs->advert_interval = (uint8_t)(mins / 2);
@@ -669,8 +669,8 @@ void CommonCLI::handleSetCmd(uint32_t sender_timestamp, char* command, char* rep
       strcpy(reply, "Error, must be 0, 1, 2, or 3");
     }
   } else if (memcmp(config, "flood.max.unscoped ", 19) == 0) {
-    uint8_t m = atoi(&config[19]);
-    if (m <= 64) {
+    uint32_t m;
+    if (StrHelper::parseUInt(&config[19], 0, 64, m)) {
       _prefs->flood_max_unscoped = m;
       savePrefs();
       strcpy(reply, "OK");
@@ -678,8 +678,8 @@ void CommonCLI::handleSetCmd(uint32_t sender_timestamp, char* command, char* rep
       strcpy(reply, "Error, max 64");
     } 
   } else if (memcmp(config, "flood.max.advert ", 17) == 0) {
-    uint8_t m = atoi(&config[17]);
-    if (m <= 64) {
+    uint32_t m;
+    if (StrHelper::parseUInt(&config[17], 0, 64, m)) {
       _prefs->flood_max_advert = m;
       savePrefs();
       strcpy(reply, "OK");
@@ -687,8 +687,8 @@ void CommonCLI::handleSetCmd(uint32_t sender_timestamp, char* command, char* rep
       strcpy(reply, "Error, max 64");
     }
   } else if (memcmp(config, "flood.max ", 10) == 0) {
-    uint8_t m = atoi(&config[10]);
-    if (m <= 64) {
+    uint32_t m;
+    if (StrHelper::parseUInt(&config[10], 0, 64, m)) {
       _prefs->flood_max = m;
       savePrefs();
       strcpy(reply, "OK");
@@ -770,8 +770,8 @@ void CommonCLI::handleSetCmd(uint32_t sender_timestamp, char* command, char* rep
     savePrefs();
     strcpy(reply, "OK");
   } else if (memcmp(config, "bridge.delay ", 13) == 0) {
-    int delay = _atoi(&config[13]);
-    if (delay >= 0 && delay <= 10000) {
+    uint32_t delay;
+    if (StrHelper::parseUInt(&config[13], 0, 10000, delay)) {
       _prefs->bridge_delay = (uint16_t)delay;
       savePrefs();
       strcpy(reply, "OK");
@@ -785,8 +785,8 @@ void CommonCLI::handleSetCmd(uint32_t sender_timestamp, char* command, char* rep
 #endif
 #ifdef WITH_RS232_BRIDGE
   } else if (memcmp(config, "bridge.baud ", 12) == 0) {
-    uint32_t baud = atoi(&config[12]);
-    if (baud >= 9600 && baud <= BRIDGE_MAX_BAUD) {
+    uint32_t baud;
+    if (StrHelper::parseUInt(&config[12], 9600, BRIDGE_MAX_BAUD, baud)) {
       _prefs->bridge_baud = (uint32_t)baud;
       _callbacks->restartBridge();
       savePrefs();
@@ -797,8 +797,8 @@ void CommonCLI::handleSetCmd(uint32_t sender_timestamp, char* command, char* rep
 #endif
 #ifdef WITH_ESPNOW_BRIDGE
   } else if (memcmp(config, "bridge.channel ", 15) == 0) {
-    int ch = atoi(&config[15]);
-    if (ch > 0 && ch < 15) {
+    uint32_t ch;
+    if (StrHelper::parseUInt(&config[15], 1, 14, ch)) {
       _prefs->bridge_channel = (uint8_t)ch;
       _callbacks->restartBridge();
       savePrefs();
@@ -831,12 +831,15 @@ void CommonCLI::handleSetCmd(uint32_t sender_timestamp, char* command, char* rep
     const char *parts[4];
     uint8_t sideDetSFs[4];
     int num = mesh::Utils::parseTextParts(tmp, parts, 4);
-    if (num > 3) {
+    bool valid = num <= 3;
+    for (int i = 0; valid && i < num; i++) {
+      uint32_t sf;
+      valid = StrHelper::parseUInt(parts[i], 0, 255, sf);
+      if (valid) sideDetSFs[i] = sf;
+    }
+    if (!valid) {
       sprintf(reply, "Invalid extra SF config");
     } else {
-      for (int i = 0; i < num; i++) {
-        sideDetSFs[i] = atoi(parts[i]);
-      }
       sideDetSFs[num] = 0;
       if (_callbacks->configSideDetectors(sideDetSFs, num, _prefs->bw)) {
         for (int i = 0; i <= num; i++) _prefs->extra_sf[i] = sideDetSFs[i];
