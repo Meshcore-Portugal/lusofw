@@ -1344,6 +1344,8 @@ Covers serial NMEA receivers (`MicroNMEALocationProvider`).
 #### View the compiled bridge type
 **Usage:** `get bridge.type`
 
+**Returns:** `rs232`, `espnow`, `nrf52-wireless`, or `none` when the build has no bridge
+
 ---
 
 #### View or change the bridge enabled flag
@@ -1354,7 +1356,7 @@ Covers serial NMEA receivers (`MicroNMEALocationProvider`).
 **Parameters:**
 - `state`: `on`|`off`
 
-**Default:** `off`
+**Default:** `on`
 
 ---
 
@@ -1377,10 +1379,12 @@ Covers serial NMEA receivers (`MicroNMEALocationProvider`).
 
 **Parameters:**
 - `source`: 
-  - `logRx`: bridges received packets
-  - `logTx`: bridges transmitted packets
+  - `rx`: bridges received packets
+  - `tx`: bridges transmitted packets
 
-**Default:** `logTx`
+**Default:** `tx`
+
+**Note:** `get` shows these values as `logRx` and `logTx`. `set` reads any value that does not start with `rx` as `tx`, including `logRx`.
 
 ---
 
@@ -1416,7 +1420,7 @@ Covers serial NMEA receivers (`MicroNMEALocationProvider`).
 **Parameters:**
 - `secret`: bridge secret, up to 15 characters
 
-**Default:** Varies by board
+**Default:** `LVSITANOS`
 
 ---
 
