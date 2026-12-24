@@ -185,7 +185,7 @@ lusofw accepts only a whole decimal number (`bridge.txpower` also takes a minus 
 
 The `*_repeater_bridge_nrf52` builds link nearby repeaters through the nRF52's own 2.4 GHz radio. The repeaters can use different LoRa settings. The code is a port of [meshcore-dev/MeshCore#3514](https://github.com/meshcore-dev/MeshCore/pull/3514). It cannot talk to ESP-NOW bridges, because the nRF52 radio cannot send or receive Wi-Fi frames.
 
-Both ends need the same `bridge.channel` and `bridge.secret`. `bridge.txpower` sets the 2.4 GHz power. See [CLI commands](cli_commands.md) for the ranges. The bridge does not acknowledge or resend frames, so a collision loses the packet.
+Both ends need the same `bridge.channel` and `bridge.secret`. `bridge.txpower` sets the 2.4 GHz power. See [CLI commands](cli_commands.md) for the ranges. The bridge does not acknowledge or resend frames, so a collision or a single wrong bit loses the packet.
 
 BLE and the bridge share one radio. `start ota` stops the bridge first. If OTA does not start, lusofw starts the bridge again. The upstream PR leaves it off.
 
