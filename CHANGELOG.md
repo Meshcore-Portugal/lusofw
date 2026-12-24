@@ -39,8 +39,8 @@ main@a2921870ce519bc05db29e1a8aa6d717ba19624c
 
 - BUILD: Removidos os nomes de advert específicos de cada variant. Repeaters, room servers e sensores usam `lusofw-<FIRMWARE_VERSION>` como nome inicial.
 - BUILD: Cada release inclui um UF2 de apagamento de flash para as placas nRF52 suportadas: Heltec T114, ProMicro, RAK3401, RAK4631, SenseCAP Solar e Xiao nRF52. Copiado para a drive UF2, apaga a flash interna de `0xD4000` até ao bootloader em `0xF4000`, onde estão os dois sistemas de ficheiros. Nas placas com flash QSPI, apaga também todo o chip externo. No fim, reinicia para a drive UF2, pronto para uma instalação limpa.
-- BUILD: Adicionados os ambientes `*_repeater_bridge_nrf52` para RAK4631, RAK3401, Heltec T114, Heltec T096, Xiao nRF52, SenseCAP Solar, ProMicro e Wio Tracker L1.
-- CI: Adicionados os variants `Heltec_t114_repeater_bridge_nrf52` e `ProMicro_repeater_bridge_nrf52` aos fluxos de trabalho de pré-lançamento e de lançamento.
+- BUILD: Adicionados os ambientes `*_repeater_bridge_nrf52` para RAK4631, RAK3401, Heltec T114 (com e sem ecrã), Heltec T096, Xiao nRF52, SenseCAP Solar, ProMicro e Wio Tracker L1.
+- CI: Adicionados os variants `*_repeater_bridge_nrf52` das placas nRF52 que também têm ponte RS232 (RAK4631, Heltec T114 com e sem ecrã, Heltec T096, Xiao nRF52, SenseCAP Solar e ProMicro) aos fluxos de trabalho de pré-lançamento e de lançamento.
 - BUILD: Adicionado o ambiente `heltec_v4_r8_repeater_bridge_espnow` para o repetidor Heltec V4 R8 com ponte ESP-NOW.
 - BUILD: O ambiente `Heltec_v3_repeater_bridge_espnow` volta a compilar. Faltava-lhe a flag `-I src/helpers/ui/server`, necessária desde a sincronização com o MeshCore v1.19.0, e a compilação falhava com `UITask.h: No such file or directory`.
 - DEVCONTAINER: Adicionados GitHub CLI e extensão C/C++; atualizadas a configuração e as extensões do Claude Code.
