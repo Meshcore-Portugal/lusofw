@@ -360,6 +360,22 @@ int MyMesh::handleRequest(ClientInfo *sender, uint32_t sender_timestamp, uint8_t
     if(!isnan(temperature)) { // Supported boards with built-in temperature sensor. ESP32-C3 may return NAN
       telemetry.addTemperature(TELEM_CHANNEL_SELF, temperature); // Built-in MCU Temperature
     }
+#if defined(LUSOFW_PACKET_FILTER)
+    if (sender->isAdmin()) {   // what the filters drop is for the operator, not for every node
+      const PacketFilter::Stats& st = PacketFilter::stats;
+      const uint32_t dropped = st.dropped();
+      const uint32_t total = dropped + st.passed;
+      uint8_t ch = TELEM_CHANNEL_FILTER;
+      telemetry.addGenericSensor(ch++, (float)dropped);                    // 64: type-filter drops
+      telemetry.addGenericSensor(ch++, (float)st.passed);                 // 65: type-filter passes
+      telemetry.addPercentage(ch++, total ? (uint32_t)((dropped * 100ULL) / total) : 0); // 66: drop share, %
+      telemetry.addGenericSensor(ch++, (float)(st.rx_nocrc + st.rx_misaligned)); // 67: RX drops
+      telemetry.addGenericSensor(ch++, (float)st.deny);                   // 68
+      telemetry.addGenericSensor(ch++, (float)st.hops);                   // 69
+      telemetry.addGenericSensor(ch++, (float)st.quota());                // 70: pace + hard
+      telemetry.addGenericSensor(ch++, (float)st.hashDropped());          // 71: hash1 + hash2 + hash3
+    }
+#endif
 
     uint8_t tlen = telemetry.getSize();
     memcpy(&reply_data[4], telemetry.getBuffer(), tlen);
@@ -591,6 +607,12 @@ bool MyMesh::allowPacketForward(const mesh::Packet *packet) {
       && mesh::isFloodHopLimitExceeded(packet, _prefs.flood_max, _prefs.flood_max_unscoped, _prefs.flood_max_advert)) {
     return false;
   }
+#if defined(LUSOFW_PACKET_FILTER)
+  if (packet->isRouteFlood() && mesh::isHashSizeHopLimitExceeded(packet, _prefs.flood_max_hash)) {
+    PacketFilter::stats.noteHashDrop(packet, millis());
+    return false;
+  }
+#endif
   if (packet->isRouteFlood() && recv_pkt_region == NULL) {
     MESH_DEBUG_PRINTLN("allowPacketForward: unknown transport code, or wildcard not allowed for FLOOD packet");
     return false;
@@ -625,6 +647,20 @@ bool MyMesh::allowPacketForward(const mesh::Packet *packet) {
       return false;
     }
   }
+
+#if defined(LUSOFW_PACKET_FILTER)
+  // per-type policy: deny (flood, direct), and for floods a hop cap and a quota (see lusofw/PacketFilter.h).
+  // A direct copy already relayed is not our decision any more (the direct path asks us before
+  // wasSeen), so it must not be counted twice. Floods reach here only as first copies, but
+  // Mesh::onRecvPacket has already marked them seen, so the guard must not apply to them:
+  // with it on floods, no per-type rule was ever evaluated.
+  const bool first_copy = !packet->isRouteDirect() || !getTables()->wasSeen(packet);
+  if (first_copy
+      && !_filter.allow(_prefs.type_filter, _prefs.filter_enabled, _prefs.filter_period, packet, millis())) {
+    MESH_DEBUG_PRINTLN("allowPacketForward: blocked by type filter");
+    return false;
+  }
+#endif
 
   // all other packets
   return true;
@@ -1119,6 +1155,11 @@ MyMesh::MyMesh(mesh::MainBoard &board, mesh::Radio &radio, mesh::MillisecondCloc
   _prefs.flood_max = 64;
   _prefs.flood_max_unscoped = 64;
   _prefs.flood_max_advert = 8;
+#if defined(LUSOFW_PACKET_FILTER)
+  for (uint8_t i = 0; i < 3; i++) _prefs.flood_max_hash[i] = mesh::MAX_HOPS_PER_HASH_SIZE[i];
+  _prefs.filter_enabled = 0;   // `set packet.filter on` to apply the rules
+  _prefs.filter_period = PacketFilter::Window::DEFAULT_PERIOD_S;
+#endif
   _prefs.interference_threshold = 0; // disabled
   _prefs.cad_enabled = 0;            // hardware CAD before TX (off by default; 'set cad on')
   _prefs.loop_detect = LOOP_DETECT_MINIMAL;

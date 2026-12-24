@@ -89,6 +89,9 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   ClientACL  acl;
   ReplyEchoGuard _reply_echo;
   CommonCLI _cli;
+#if defined(LUSOFW_PACKET_FILTER)
+  PacketFilter::Policy _filter;   // per-type forwarding policy (lusofw/PacketFilter.h)
+#endif
   uint8_t reply_data[MAX_PACKET_PAYLOAD];
   uint8_t reply_path[MAX_PATH_SIZE];
   uint8_t reply_path_len;

@@ -2,6 +2,10 @@
 
 #include "PacketFilter.h"
 
+namespace PacketFilter {
+  Stats stats;
+}
+
 bool PacketFilter::isCipherAligned(const mesh::Packet* pkt) {
   if (pkt->getPayloadVer() != PAYLOAD_VER_1) return true;   // only V1 layouts are known here
   int prefix;   // plaintext bytes before MAC + ciphertext (see Mesh::create*Datagram)
@@ -16,7 +20,9 @@ bool PacketFilter::isCipherAligned(const mesh::Packet* pkt) {
     default: return true;
   }
   int enc_len = (int)pkt->payload_len - prefix - CIPHER_MAC_SIZE;
-  return enc_len > 0 && enc_len % CIPHER_BLOCK_SIZE == 0;
+  bool ok = enc_len > 0 && enc_len % CIPHER_BLOCK_SIZE == 0;
+  if (!ok) stats.rx_misaligned++;
+  return ok;
 }
 
 #endif // LUSOFW_PACKET_FILTER

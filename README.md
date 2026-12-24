@@ -15,7 +15,7 @@ This is not intended to be a hard fork of the upstream repository. Instead, luso
 
 ## Differences from upstream
 
-Based on MeshCore v1.19.0. Values are for the repeater unless the "Applies to" column says otherwise. Each link goes to the full explanation in [docs/lusofw.md](docs/lusofw.md).
+Compared with the upstream MeshCore release that lusofw is based on. Values are for the repeater unless the "Applies to" column says otherwise. Each link goes to the full explanation in [docs/lusofw.md](docs/lusofw.md) or, for the packet filter, in [docs/packet_filter.md](docs/packet_filter.md).
 
 ### Changed defaults
 
@@ -46,6 +46,8 @@ Hardware listen-before-talk (`cad`) is off in both firmwares. The RS232 and ESP-
 | [Smart adverts](docs/lusofw.md#smart-adverts) | Flood advert at a slot hashed from name and key, ±3 s jitter | repeater |
 | [Advert protection](docs/lusofw.md#advert-protection) | Relays each remote repeater's advert at most once per 12 h | repeater |
 | [Mobile repeater filter](docs/lusofw.md#mobile-repeater-filter) | Does not relay flood adverts from repeater keys starting `0x01` | repeater |
+| [Packet filter](docs/packet_filter.md) | `set filter <type> deny [flood\|direct]`, `hops <n>` or `rate <soft> <hard>`: per payload type, never relay it, cap the hops of its floods, or allow flood bursts up to a per-period quota. Direct private messages and their ACKs always pass. Off until `set packet.filter on`. `get filter.stats` and the app's telemetry tab show what was dropped and why. More info: [full guide](docs/packet_filter.md), [comparison with upstream](docs/lusofw.md#per-type-forwarding-filter) | repeater |
+| [Path hash hop limits](docs/packet_filter.md#hop-limits-by-path-hash-size) | `set flood.max.hash1 <n>` (also `hash2`, `hash3`) caps the hops of flood packets by the hash size of their path. More info: [full guide](docs/packet_filter.md#hop-limits-by-path-hash-size), [comparison with upstream](docs/lusofw.md#per-type-forwarding-filter) | repeater, room server |
 | [Network time](docs/lusofw.md#network-time) | Sets the clock from a trusted, replay-protected timekeeper | repeater |
 | [Repeater tiers](docs/lusofw.md#repeater-tiers) | `set tier 0-3` sets the three delay factors for the site | repeater |
 | [Duty-cycle window](docs/lusofw.md#duty-cycle-window) | Airtime in any 1 h window stays within the duty cycle; upstream allowed about twice the limit. `set dutycycle` accepts 10-100% | all |
@@ -53,7 +55,7 @@ Hardware listen-before-talk (`cad`) is off in both firmwares. The RS232 and ESP-
 | [Busy-channel timeout](docs/lusofw.md#busy-channel-timeout) | Keeps waiting when the channel stays busy instead of forcing TX after 4 s; queue expiry still applies. On the bench, TX inside a longer foreign packet went from 18/20 to 0/20 trials (SDR-measured) | all |
 | [CAD retry jitter](docs/lusofw.md#core-packet-handling) | Busy-channel retry is random 120 to 360 ms instead of 3 fixed steps | all |
 | [RSSI listen-before-talk](docs/lusofw.md#noise-floor) | Noise floor is the median of the last 60 s and ignores stale samples, so a carrier of under 30 s doesn't hide inside it; the busy check takes the worst of 3 reads. With `int.thresh` set, the node waits for a non-LoRa carrier to end instead of transmitting over it (12/12 → 0/12 on the bench) | all |
-| [Packet filter](docs/lusofw.md#core-packet-handling) | Drops encrypted packets whose ciphertext isn't a multiple of 16 bytes (the header CRC-flag check is now upstream) | all |
+| [Damaged packet checks](docs/lusofw.md#core-packet-handling) | Drops encrypted packets whose ciphertext isn't a multiple of 16 bytes (the header CRC-flag check is now upstream) | all |
 | [Advert location fallback](docs/lusofw.md#location-in-adverts) | With the `share` policy and no GPS fix, adverts use the `set lat` / `set lon` position instead of 0,0 | repeater, room, sensor |
 | [Neighbour expiry](docs/lusofw.md#neighbours) | Forgets neighbours not heard for 48 h | repeater |
 | [Board fixes](docs/lusofw.md#board-fixes) | nRF52 DFU register, nRF52 direct GDFU OTA, T-LoRa V2.1 phantom button | all nRF52, T-LoRa V2.1 |

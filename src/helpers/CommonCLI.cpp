@@ -2,6 +2,7 @@
 #include "CommonCLI.h"
 #include "TxtDataHelpers.h"
 #include "AdvertDataHelpers.h"
+#include <helpers/RoutingPolicy.h>
 #include <lusofw/RepeaterRole.h>
 #include "TxtDataHelpers.h"
 #include <RTClib.h>
@@ -27,6 +28,93 @@ static bool isValidName(const char *n) {
   }
   return true;
 }
+
+#if defined(LUSOFW_PACKET_FILTER)
+// skips the current space-delimited token (and the blanks before the next one)
+static const char* nextArg(const char* s) {
+  while (*s && *s != ' ') s++;
+  while (*s == ' ') s++;
+  return s;
+}
+
+// the packet type named by the first token of `args`, or -1 (trailing blanks are ignored)
+static int filterType(const char* args) {
+  char name[16];
+  int n = 0;
+  while (args[n] && args[n] != ' ' && n < (int)sizeof(name) - 1) { name[n] = args[n]; n++; }
+  name[n] = 0;
+  return PacketFilter::typeFromName(name);
+}
+
+// "set filter <type> off | deny [flood|direct] | hops <1-64|255> | rate <soft> <hard> | rate off"
+// \returns  true if the rule was changed (reply holds the error otherwise)
+static bool setFilter(NodePrefs* prefs, const char* args, char* reply) {
+  int type = filterType(args);
+  if (type < 0) { strcpy(reply, "Error, unknown packet type"); return false; }
+  PacketFilter::Rule& rule = prefs->type_filter[type];
+  const char* cmd = nextArg(args);
+
+  const bool deny_all = strcmp(cmd, "deny") == 0, deny_direct = strcmp(cmd, "deny direct") == 0;
+  if ((deny_all || deny_direct) && PacketFilter::directIsProtected(type)) {
+    sprintf(reply, "Error, direct %s is always relayed", PacketFilter::typeName(type)); return false;
+  }
+  if (PacketFilter::isNeverFlooded(type)
+      && (strcmp(cmd, "deny flood") == 0 || memcmp(cmd, "hops ", 5) == 0 || memcmp(cmd, "rate ", 5) == 0)) {
+    sprintf(reply, "Error, %s is never flooded", PacketFilter::typeName(type)); return false;
+  }
+
+  if (strcmp(cmd, "off") == 0) {
+    rule = PacketFilter::Rule();
+  } else if (deny_direct) {
+    rule.deny |= PacketFilter::DENY_DIRECT;
+  } else if (deny_all || strcmp(cmd, "deny flood") == 0) {   // replaces the flood limits
+    const uint8_t deny = rule.deny | (deny_all ? PacketFilter::DENY_ALL : PacketFilter::DENY_FLOOD);
+    rule = PacketFilter::Rule();
+    rule.deny = deny;
+  } else if (memcmp(cmd, "hops ", 5) == 0) {
+    int hops;
+    PacketFilter::parseNumbers(&cmd[5], &hops, 1);
+    if ((hops < 1 || hops > 64) && hops != PacketFilter::NO_HOP_CAP) {
+      strcpy(reply, "Error, must be 1-64 or 255"); return false;
+    }
+    rule.max_hops = hops;
+    rule.deny &= ~PacketFilter::DENY_FLOOD;   // the limit replaces a flood deny
+  } else if (strcmp(cmd, "rate off") == 0) {
+    rule.soft = rule.hard = 0;
+  } else if (memcmp(cmd, "rate ", 5) == 0) {
+    int limits[2];
+    PacketFilter::parseNumbers(&cmd[5], limits, 2);
+    const int soft = limits[0], hard = limits[1];
+    if (soft < 0 || hard < soft || hard > 255) {
+      strcpy(reply, "Error, must be soft <= hard, 0-255"); return false;
+    }
+    rule.soft = soft;
+    rule.hard = hard;
+    rule.deny &= ~PacketFilter::DENY_FLOOD;   // the limit replaces a flood deny
+  } else {
+    strcpy(reply, "Error: filter <type> off|deny [flood|direct]|hops <n>|rate <soft> <hard>|rate off");
+    return false;
+  }
+  return true;
+}
+
+// one "get filter" entry: "off", "deny", "deny flood", "deny direct", or
+// "hops=<n|-> rate=<soft>/<hard>|off" with ", deny direct" when that side is denied too
+// \returns  false if the type has no rule ("off")
+static bool formatRule(const PacketFilter::Rule& rule, char* out, size_t len) {
+  const bool limited = rule.max_hops != PacketFilter::NO_HOP_CAP || rule.hard;
+  if ((rule.deny & PacketFilter::DENY_FLOOD) || !limited) {
+    static const char* const names[] = {"off", "deny flood", "deny direct", "deny"};   // by Deny bits
+    snprintf(out, len, "%s", names[rule.deny & PacketFilter::DENY_ALL]);
+    return rule.deny != PacketFilter::DENY_NONE;
+  }
+  char hops[5] = "-", rate[8] = "off";
+  if (rule.max_hops != PacketFilter::NO_HOP_CAP) sprintf(hops, "%u", rule.max_hops);
+  if (rule.hard) sprintf(rate, "%u/%u", rule.soft, rule.hard);
+  snprintf(out, len, "hops=%s rate=%s%s", hops, rate, rule.deny ? ", deny direct" : "");
+  return true;
+}
+#endif // LUSOFW_PACKET_FILTER
 
 void CommonCLI::loadPrefs(FILESYSTEM* fs) {
   if (fs->exists("/prefs.json")) {
@@ -288,7 +376,19 @@ void CommonCLI::handleCommand(uint32_t sender_timestamp, char* command, char* re
       }
     } else if (memcmp(command, "clear stats", 11) == 0) {
       _callbacks->clearStats();
+#if defined(LUSOFW_PACKET_FILTER)
+      PacketFilter::stats.reset();
+#endif
       strcpy(reply, "(OK - stats reset)");
+#if defined(LUSOFW_PACKET_FILTER)
+    } else if (memcmp(command, "filter.defaults", 15) == 0 && (command[15] == 0 || command[15] == ' ')) {
+      for (uint8_t i = 0; i < 16; i++) _prefs->type_filter[i] = PacketFilter::Rule();
+      for (uint8_t i = 0; i < 3; i++) _prefs->flood_max_hash[i] = mesh::MAX_HOPS_PER_HASH_SIZE[i];
+      _prefs->filter_period = PacketFilter::Window::DEFAULT_PERIOD_S;
+      _prefs->filter_enabled = 0;
+      savePrefs();
+      strcpy(reply, "OK - packet filter reset to defaults");
+#endif
     } else if (memcmp(command, "get ", 4) == 0) {
       handleGetCmd(sender_timestamp, command, reply);
     } else if (memcmp(command, "set ", 4) == 0) {
@@ -595,6 +695,40 @@ void CommonCLI::handleSetCmd(uint32_t sender_timestamp, char* command, char* rep
     } else {
       strcpy(reply, "Error, max 64");
     }
+#if defined(LUSOFW_PACKET_FILTER)
+  } else if (memcmp(config, "flood.max.hash", 14) == 0 && config[14] >= '1' && config[14] <= '3'
+             && config[15] == ' ') {
+    uint8_t size = config[14] - '1';
+    int m;
+    PacketFilter::parseNumbers(&config[16], &m, 1);
+    if (m >= 0 && m <= mesh::MAX_HOPS_PER_HASH_SIZE[size]) {
+      _prefs->flood_max_hash[size] = m;
+      savePrefs();
+      strcpy(reply, "OK");
+    } else {
+      sprintf(reply, "Error, max %u", mesh::MAX_HOPS_PER_HASH_SIZE[size]);
+    }
+  } else if (memcmp(config, "filter.period ", 14) == 0) {
+    int s;
+    PacketFilter::parseNumbers(&config[14], &s, 1);
+    if (s >= PacketFilter::Window::MIN_PERIOD_S && s <= PacketFilter::Window::MAX_PERIOD_S) {
+      _prefs->filter_period = s;
+      savePrefs();
+      strcpy(reply, "OK");
+    } else {
+      sprintf(reply, "Error, must be %u-%u seconds", PacketFilter::Window::MIN_PERIOD_S,
+              PacketFilter::Window::MAX_PERIOD_S);
+    }
+  } else if (memcmp(config, "filter ", 7) == 0) {
+    if (setFilter(_prefs, &config[7], reply)) {
+      savePrefs();
+      strcpy(reply, "OK");
+    }
+  } else if (memcmp(config, "packet.filter ", 14) == 0) {
+    _prefs->filter_enabled = memcmp(&config[14], "off", 3) != 0;
+    savePrefs();
+    strcpy(reply, _prefs->filter_enabled ? "OK - packet.filter is now ON" : "OK - packet.filter is now OFF");
+#endif // LUSOFW_PACKET_FILTER
   } else if (memcmp(config, "owner.info ", 11) == 0) {
     config += 11;
     char *dp = _prefs->owner_info;
@@ -758,12 +892,48 @@ void CommonCLI::handleGetCmd(uint32_t sender_timestamp, char* command, char* rep
     sprintf(reply, "> %s", StrHelper::ftoa(_prefs->node_lat));
   } else if (memcmp(config, "lon", 3) == 0) {
     sprintf(reply, "> %s", StrHelper::ftoa(_prefs->node_lon));
+#if defined(LUSOFW_PACKET_FILTER)
+  } else if (memcmp(config, "flood.max.hash", 14) == 0 && config[14] >= '1' && config[14] <= '3') {
+    sprintf(reply, "> %d", (uint32_t)_prefs->flood_max_hash[config[14] - '1']);
+#endif
   } else if (memcmp(config, "flood.max.advert", 16) == 0) {
     sprintf(reply, "> %d", (uint32_t)_prefs->flood_max_advert);
   } else if (memcmp(config, "flood.max.unscoped", 18) == 0) {
     sprintf(reply, "> %d", (uint32_t)_prefs->flood_max_unscoped);
   } else if (memcmp(config, "flood.max", 9) == 0) {
     sprintf(reply, "> %d", (uint32_t)_prefs->flood_max);
+#if defined(LUSOFW_PACKET_FILTER)
+  } else if (memcmp(config, "filter.stats", 12) == 0) {
+    reply[0] = '>';   // bounded: the line is formatted straight into the 160-char reply
+    reply[1] = ' ';
+    PacketFilter::stats.format(&reply[2], 158, millis());
+  } else if (memcmp(config, "filter.period", 14) == 0) {
+    sprintf(reply, "> %u seconds", _prefs->filter_period);
+  } else if (memcmp(config, "packet.filter", 13) == 0) {
+    sprintf(reply, "> %s", _prefs->filter_enabled ? "on" : "off");
+  } else if (memcmp(config, "filter ", 7) == 0) {
+    int type = filterType(&config[7]);
+    if (type < 0) {
+      strcpy(reply, "Error, unknown packet type");
+    } else {
+      char desc[48];
+      formatRule(_prefs->type_filter[type], desc, sizeof(desc));
+      sprintf(reply, "> %s: %s passed=%lu dropped=%lu", PacketFilter::typeName(type), desc,
+              (unsigned long)PacketFilter::stats.type_passed[type],
+              (unsigned long)PacketFilter::stats.type_dropped[type]);
+    }
+  } else if (memcmp(config, "filter", 6) == 0) {   // list the types with a rule
+    int len = snprintf(reply, 160, "> packet.filter=%s period=%us:", _prefs->filter_enabled ? "on" : "off",
+                       _prefs->filter_period);
+    for (uint8_t t = 0; t < 16 && len > 0 && len < 150; t++) {
+      const PacketFilter::Rule& rule = _prefs->type_filter[t];
+      const char* name = PacketFilter::typeName(t);
+      char desc[48];
+      if (name == NULL || !formatRule(rule, desc, sizeof(desc))) continue;
+      len += snprintf(&reply[len], 160 - len, " %s:%s", name, desc);
+    }
+    if (len < 0 || len >= 160) { reply[156] = 0; strcat(reply, "..."); }
+#endif // LUSOFW_PACKET_FILTER
   } else if (memcmp(config, "owner.info", 10) == 0) {
     auto start = reply;
     *reply++ = '>';

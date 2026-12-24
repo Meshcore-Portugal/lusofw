@@ -308,6 +308,12 @@ bool MyMesh::allowPacketForward(const mesh::Packet *packet) {
       && mesh::isFloodHopLimitExceeded(packet, _prefs.flood_max, _prefs.flood_max_unscoped, _prefs.flood_max_advert)) {
     return false;
   }
+#if defined(LUSOFW_PACKET_FILTER)
+  if (packet->isRouteFlood() && mesh::isHashSizeHopLimitExceeded(packet, _prefs.flood_max_hash)) {
+    PacketFilter::stats.noteHashDrop(packet, millis());
+    return false;
+  }
+#endif
   return true;
 }
 
@@ -677,6 +683,9 @@ MyMesh::MyMesh(mesh::MainBoard &board, mesh::Radio &radio, mesh::MillisecondCloc
   _prefs.flood_max = 64;
   _prefs.flood_max_unscoped = 64;
   _prefs.flood_max_advert = 8;
+#if defined(LUSOFW_PACKET_FILTER)
+  for (uint8_t i = 0; i < 3; i++) _prefs.flood_max_hash[i] = mesh::MAX_HOPS_PER_HASH_SIZE[i];
+#endif
   _prefs.interference_threshold = 0; // disabled
   _prefs.cad_enabled = 0;            // hardware CAD before TX (off by default; 'set cad on')
 #ifdef ROOM_PASSWORD
