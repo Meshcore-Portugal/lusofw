@@ -9,6 +9,7 @@
 #include <helpers/CommonRadioPrefs.h>
 #include <helpers/CommonGpsPrefs.h>
 #include <helpers/DynamicConfigSerializer.h>
+#include <lusofw/PacketFilter.h>
 
 #if defined(WITH_RS232_BRIDGE) || defined(WITH_ESPNOW_BRIDGE)
 #define WITH_BRIDGE
@@ -49,6 +50,12 @@ public:
   uint8_t flood_max = 0;
   uint8_t flood_max_unscoped = 0;
   uint8_t flood_max_advert = 0;
+#if defined(LUSOFW_PACKET_FILTER)
+  uint8_t flood_max_hash[3] = {64, 32, 21};  // max hops for floods by path hash size (1, 2, 3 bytes)
+  uint8_t filter_enabled = 0;       // master switch for type_filter (`set packet.filter on|off`)
+  uint16_t filter_period = PacketFilter::Window::DEFAULT_PERIOD_S;  // seconds
+  PacketFilter::Rule type_filter[16];   // one per PAYLOAD_TYPE
+#endif
   uint8_t interference_threshold = 0;
   uint8_t agc_reset_interval = 0; // secs / 4
   // Bridge settings
@@ -218,8 +225,26 @@ private:
   };
   PowerPrefs power;
 
+#if defined(LUSOFW_PACKET_FILTER)
+  class TypeRulePrefs : public ConfigSerializer {
+    PacketFilter::Rule* _rule = NULL;
+  protected:
+    void structure() override {
+      def("deny", _rule->deny);
+      def("hops", _rule->max_hops);
+      def("soft", _rule->soft);
+      def("hard", _rule->hard);
+    }
+  public:
+    void bind(PacketFilter::Rule* rule) { _rule = rule; }
+  };
+#endif
+
   class RepeatPrefs : public ConfigSerializer {
     NodePrefs* _parent;
+#if defined(LUSOFW_PACKET_FILTER)
+    TypeRulePrefs flt[16];
+#endif
   protected:
     void structure() override {
       def("disable", _parent->disable_fwd);
@@ -227,9 +252,24 @@ private:
       def("f_max_uns", _parent->flood_max_unscoped);
       def("f_max_adv", _parent->flood_max_advert);
       def("loop", _parent->loop_detect);
+#if defined(LUSOFW_PACKET_FILTER)
+      def("f_max_h1", _parent->flood_max_hash[0]);
+      def("f_max_h2", _parent->flood_max_hash[1]);
+      def("f_max_h3", _parent->flood_max_hash[2]);
+      def("flt_en", _parent->filter_enabled);
+      def("flt_prd", _parent->filter_period);
+      for (uint8_t i = 0; i < 16; i++) {   // one sub-object per named payload type
+        const char* name = PacketFilter::typeName(i);
+        if (name != NULL) def(name, flt[i]);
+      }
+#endif
     }
   public:
-    RepeatPrefs(NodePrefs* parent) : _parent(parent) { }
+    RepeatPrefs(NodePrefs* parent) : _parent(parent) {
+#if defined(LUSOFW_PACKET_FILTER)
+      for (uint8_t i = 0; i < 16; i++) flt[i].bind(&parent->type_filter[i]);
+#endif
+    }
   };
   RepeatPrefs repeat;
 

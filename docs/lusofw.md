@@ -1,6 +1,6 @@
 # How lusofw differs from MeshCore
 
-This page lists every behaviour change lusofw makes on top of upstream MeshCore. The current base is MeshCore v1.19.0 (`a2921870`). The [README](../README.md#differences-from-upstream) has the summary tables; each section here explains one row. A PR that changes one of these behaviours updates this page and the README tables too.
+This page lists every behaviour change lusofw makes on top of upstream MeshCore. The [README](../README.md#differences-from-upstream) has the summary tables; each section here explains one row. A PR that changes one of these behaviours updates this page and the README tables too.
 
 Unless stated otherwise, a change applies to the repeater firmware only. Companion, room server and sensor firmware keep upstream behaviour except where a section says so.
 
@@ -142,6 +142,14 @@ Upstream ships `loop.detect` at `minimal`. lusofw sets it to `moderate` on every
 ## 2-byte path hashes
 
 Upstream repeaters use 1-byte path hashes (`path.hash.mode 0`). lusofw uses 2 bytes (`path.hash.mode 1`) on repeaters, which cuts false matches between repeaters that share a first key byte. Companion firmware also defaults to 2 bytes on a fresh install. Companions that already saved prefs keep their stored value, which the app can change.
+
+## Per-type forwarding filter
+
+Build flag: `LUSOFW_PACKET_FILTER`, the same flag as the receive-side checks under [Core packet handling](#core-packet-handling). Code: `src/lusofw/PacketFilter.h`.
+
+Upstream's only per-type control is `flood.max.advert`. On repeaters, lusofw adds a rule per packet type: `deny` (all, `flood` or `direct`) and, for floods, a hop limit (`hops`) and a rate limit that allows bursts (`rate`). Direct private messages and their ACKs are always relayed. `flood.max.hash1`, `hash2` and `hash3` limit the hops of floods by path hash size, on repeaters and room servers.
+
+The filter starts off with no rules, and firmware upgrades do not change its settings. See [Packet filter](packet_filter.md) for the commands, the logic, examples, statistics and telemetry channels.
 
 ## Core packet handling
 

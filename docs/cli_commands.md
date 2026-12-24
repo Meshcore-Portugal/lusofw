@@ -782,6 +782,121 @@ Refer to the node's manual for the correct settings to use.
 
 ---
 
+#### Limit the number of hops for a path hash size
+**Usage:**
+- `get flood.max.hash1`
+- `set flood.max.hash1 <value>`
+- `get flood.max.hash2`
+- `set flood.max.hash2 <value>`
+- `get flood.max.hash3`
+- `set flood.max.hash3 <value>`
+
+**Parameters:**
+- `value`: Maximum flood hop count for a packet whose path is built from 1-byte (`hash1`, 0-64), 2-byte (`hash2`, 0-32) or 3-byte (`hash3`, 0-21) hashes. The maximum is the number of hops a 64-byte path can hold at that hash size. A packet is only subject to the limit of its own hash size.
+
+**Default:** `64`, `32`, `21`. A path cannot hold more hops than that, so the defaults add no limit.
+
+**Build flag:** `LUSOFW_PACKET_FILTER` (on by default)
+
+**Note:** A 1-byte hash matches 1 in 256 repeaters, so a long 1-byte path can deliver a packet to the wrong node; with `flood.max.hash1 0` the repeater does not repeat such floods at all. `hash2` and `hash3` bound how far the longer-hash modes travel, for example `set flood.max.hash2 16`. Applied together with `flood.max`, `flood.max.unscoped` and `flood.max.advert` (the lowest wins). These limits do not need `packet.filter on`. See [Packet filter](packet_filter.md#hop-limits-by-path-hash-size).
+
+---
+
+#### Per-packet-type forwarding filter (repeater)
+**Usage:**
+- `get filter`
+- `get filter <type>`
+- `set filter <type> off`
+- `set filter <type> deny`
+- `set filter <type> deny flood`
+- `set filter <type> deny direct`
+- `set filter <type> hops <value>`
+- `set filter <type> rate <soft> <hard>`
+- `set filter <type> rate off`
+- `get filter.stats`
+
+See [Packet filter](packet_filter.md) for the logic behind each rule and more examples.
+
+**Parameters:**
+- `type`: one of `req`, `resp`, `txt`, `ack`, `advert`, `grp_txt`, `grp_data`, `anon_req`, `path`, `trace`, `multipart`, `control`, `raw`. `txt` is private messages and `grp_txt` is channel messages, so a rule for them limits what users can send through this repeater.
+- `off`: removes the whole rule, so the type is not filtered (default)
+- `deny`: never repeats that type, flood or direct. `deny flood` and `deny direct` block one kind and leave the other as it was. Packets addressed to the repeater itself are still processed. Direct `txt`, `ack` and `multipart` are always repeated, so `deny` and `deny direct` return an error for them.
+- `hops <value>`: floods only. Repeats the type while fewer than `value` repeaters have relayed it (1-64, `255` = no cap). Replaces a flood deny.
+- `rate <soft> <hard>`: floods only. Per-period quota, in packets the repeater repeats (`0-255`, `soft <= hard`). The first `soft` go out at once (a burst); between `soft` and `hard` the repeater repeats one packet every `period / (hard - soft)`; at `hard` the type is not repeated until older packets leave the period. Under constant traffic this settles at about `hard - soft` packets per period. `0 0` or `rate off` disables the quota. The hop cap and the quota can be combined. Replaces a flood deny.
+- `rate off`: removes the quota, keeps the rest of the rule.
+
+`trace`, `multipart`, `control` and `raw` never travel as floods, so `deny flood`, `hops` and `rate` return an error for them.
+
+The rules apply only while `packet.filter` is `on` (below). The period is set with `filter.period`. The rule is checked after `flood.max.*`, loop detection and the region checks, so a packet they drop does not spend quota. The counters live in RAM and reset on reboot.
+
+**Default:** every type `off`.
+
+**Build flag:** `LUSOFW_PACKET_FILTER` (on by default)
+
+**Example:** `set filter grp_data hops 3` then `set filter grp_data rate 5 20` keeps group datagrams within 3 hops, lets 5 through at once and then one every 4 s (period 60 s), never more than 20 per minute. Use `set packet.filter on` to apply the rules. `get filter` lists every type with a rule: `> packet.filter=on period=60s: grp_data:hops=3 rate=5/20`.
+
+**Statistics:** `get filter <type>` adds `passed=N dropped=M` for that type. `get filter.stats` returns one line with what each half of the packet filter dropped and why:
+
+```
+> rx 3/1 pass 1203 deny 0 hops 12 pace 28 hard 2 hash 150/0/0 last: advert hash1 hops=5 12s ago
+```
+
+- `rx <nocrc>/<misaligned>`: received frames dropped because the LoRa header had no CRC, or because an encrypted payload was not block-aligned
+- `pass`: packets the per-type filter checked and repeated. Nothing is counted while `packet.filter` is `off`
+- `deny`, `hops`: dropped by the per-type rules
+- `pace`, `hard`: dropped by the quota, between soft and hard (burst spent) and at the hard limit. Raise `soft` and `hard` together for larger bursts, or only `hard` for more traffic over time
+- `hash <1>/<2>/<3>`: dropped by `flood.max.hash1`, `hash2` and `hash3`
+- `last`: the most recent forwarding drop: type, reason, hop count and how long ago
+
+The counters live in RAM: `clear stats` resets them, and so does a reboot.
+
+---
+
+#### Quota period of the per-packet-type filter
+**Usage:**
+- `get filter.period`
+- `set filter.period <seconds>`
+
+**Parameters:**
+- `seconds`: length of the period used by every `set filter <type> rate` quota (10-3600)
+
+**Default:** `60`
+
+**Build flag:** `LUSOFW_PACKET_FILTER` (on by default)
+
+---
+
+#### Enable or disable the per-packet-type filter
+**Usage:**
+- `get packet.filter`
+- `set packet.filter <state>`
+
+**Parameters:**
+- `state`: `on` applies every `set filter` rule; `off` repeats every type as if unfiltered, without counting quota. The rules are kept.
+
+**Default:** `off`
+
+**Build flag:** `LUSOFW_PACKET_FILTER` (on by default)
+
+---
+
+#### Reset the packet filter to its defaults
+**Usage:**
+- `filter.defaults`
+
+Resets the packet filter at once, with no reboot:
+
+- `packet.filter` `off`
+- every type `off`
+- `filter.period` `60`
+- `flood.max.hash1`, `hash2`, `hash3` = `64`, `32`, `21`
+
+Rules you had set are lost. The statistics are kept; use `clear stats` to reset them.
+
+**Build flag:** `LUSOFW_PACKET_FILTER` (on by default)
+
+---
+
 ### ACL
 
 #### Add, update or remove permissions for a companion
