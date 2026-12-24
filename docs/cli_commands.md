@@ -1384,7 +1384,7 @@ Covers serial NMEA receivers (`MicroNMEALocationProvider`).
 
 **Default:** `tx`
 
-**Note:** `get` shows these values as `logRx` and `logTx`. `set` reads any value that does not start with `rx` as `tx`, including `logRx`.
+**Note:** `get` shows these values as `logRx` and `logTx`. `set` accepts those names too, and returns an error for anything else.
 
 ---
 

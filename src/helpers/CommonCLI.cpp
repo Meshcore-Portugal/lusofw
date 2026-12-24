@@ -788,9 +788,16 @@ void CommonCLI::handleSetCmd(uint32_t sender_timestamp, char* command, char* rep
       strcpy(reply, "Error: delay must be between 0-10000 ms");
     }
   } else if (memcmp(config, "bridge.source ", 14) == 0) {
-    _prefs->bridge_pkt_src = memcmp(&config[14], "rx", 2) == 0;
-    savePrefs();
-    strcpy(reply, "OK");
+    const char* src = &config[14];
+    if (memcmp(src, "log", 3) == 0) src += 3;   // accept the names that 'get' shows
+    bool rx = strcasecmp(src, "rx") == 0;
+    if (rx || strcasecmp(src, "tx") == 0) {
+      _prefs->bridge_pkt_src = rx;
+      savePrefs();
+      strcpy(reply, "OK");
+    } else {
+      strcpy(reply, "Error: source must be rx or tx");
+    }
 #endif
 #ifdef WITH_RS232_BRIDGE
   } else if (memcmp(config, "bridge.baud ", 12) == 0) {

@@ -181,6 +181,8 @@ Upstream reads most numeric arguments with `atoi()`, which turns `abc` into 0 an
 
 lusofw accepts only a whole decimal number (`bridge.txpower` also takes a minus sign) inside the command's range. For anything else it returns an error and keeps the old value. This covers `flood.max`, `flood.max.unscoped`, `flood.max.advert`, `flood.advert.interval`, `advert.interval`, `bridge.delay`, `bridge.baud`, `bridge.channel`, `bridge.txpower`, `extra.sf`, `tempradio` (SF, CR and minutes) and `setperm`. `setperm <pubkey>` followed by a space and no number still removes the entry.
 
+`set bridge.source` accepts `rx`, `tx`, `logRx` or `logTx` and returns an error for anything else. Upstream replies `OK` to `logRx` but selects `logTx`.
+
 ## nRF52 wireless bridge
 
 The `*_repeater_bridge_nrf52` builds link nearby repeaters through the nRF52's own 2.4 GHz radio. The repeaters can use different LoRa settings. The code is a port of [meshcore-dev/MeshCore#3514](https://github.com/meshcore-dev/MeshCore/pull/3514). It cannot talk to ESP-NOW bridges, because the nRF52 radio cannot send or receive Wi-Fi frames.
