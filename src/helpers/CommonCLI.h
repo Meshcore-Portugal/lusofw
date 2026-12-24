@@ -11,7 +11,7 @@
 #include <helpers/DynamicConfigSerializer.h>
 #include <lusofw/PacketFilter.h>
 
-#if defined(WITH_RS232_BRIDGE) || defined(WITH_ESPNOW_BRIDGE)
+#if defined(WITH_RS232_BRIDGE) || defined(WITH_ESPNOW_BRIDGE) || defined(WITH_NRF52_WIRELESS_BRIDGE)
 #define WITH_BRIDGE
 #endif
 
@@ -63,8 +63,9 @@ public:
   uint16_t bridge_delay = 0;  // milliseconds (default 500 ms)
   uint8_t bridge_pkt_src = 0; // 0 = logTx, 1 = logRx (default logTx)
   uint32_t bridge_baud = 0;   // 9600, 19200, 38400, 57600, 115200 (default 115200)
-  uint8_t bridge_channel = 0; // 1-14 (ESP-NOW only)
-  char bridge_secret[16]; // for XOR encryption of bridge packets (ESP-NOW only)
+  uint8_t bridge_channel = 0; // 1-14 (ESP-NOW), 1-3 (nRF52)
+  char bridge_secret[16]; // for XOR encryption of bridge packets (ESP-NOW and nRF52)
+  int8_t bridge_tx_power = 0; // dBm (nRF52 2.4GHz bridge only)
   // Power setting
   uint8_t powersaving_enabled = 0; // boolean
   // Gps settings
@@ -160,8 +161,9 @@ private:
       def("delay", _parent->bridge_delay);  // milliseconds (default 500 ms)
       def("src", _parent->bridge_pkt_src); // 0 = logTx, 1 = logRx (default logTx)
       def("baud", _parent->bridge_baud);   // 9600, 19200, 38400, 57600, 115200 (default 115200)
-      def("ch", _parent->bridge_channel); // 1-14 (ESP-NOW only)
-      def("secret", _parent->bridge_secret, sizeof(_parent->bridge_secret)); // for XOR encryption of bridge packets (ESP-NOW only)
+      def("ch", _parent->bridge_channel); // 1-14 (ESP-NOW), 1-3 (nRF52)
+      def("secret", _parent->bridge_secret, sizeof(_parent->bridge_secret)); // for XOR encryption of bridge packets (ESP-NOW and nRF52)
+      def("txpwr", _parent->bridge_tx_power); // dBm (nRF52 2.4GHz bridge only)
     }
   public:
     BridgePrefs(NodePrefs* parent) : _parent(parent) { }

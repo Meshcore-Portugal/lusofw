@@ -86,10 +86,13 @@ jobs:
       max-parallel: 15
       matrix:
         firmware:
+          - Heltec_t096_repeater_bridge_nrf52
           - Heltec_t114_companion_radio_ble
           - Heltec_t114_repeater
+          - Heltec_t114_repeater_bridge_nrf52
           - Heltec_t114_repeater_bridge_rs232
           - Heltec_t114_without_display_repeater
+          - Heltec_t114_without_display_repeater_bridge_nrf52
           - Heltec_t114_without_display_repeater_bridge_rs232
           - Heltec_v3_companion_radio_ble
           - Heltec_v3_repeater
@@ -113,15 +116,18 @@ jobs:
           - LilyGo_TLora_V2_1_1_6_repeater_bridge_espnow
           - LilyGo_TLora_V2_1_1_6_repeater_bridge_rs232
           - ProMicro_repeater
+          - ProMicro_repeater_bridge_nrf52
           - ProMicro_repeater_bridge_rs232_serial1
           - RAK_3112_repeater
           - RAK_3112_repeater_bridge_espnow
           - RAK_3112_repeater_bridge_rs232
           - RAK_3401_repeater
           - RAK_4631_repeater
+          - RAK_4631_repeater_bridge_nrf52
           - RAK_4631_repeater_bridge_rs232_serial1
           - RAK_4631_repeater_bridge_rs232_serial2
           - SenseCap_Solar_repeater
+          - SenseCap_Solar_repeater_bridge_nrf52
           - SenseCap_Solar_repeater_bridge_rs232
           - T_Beam_S3_Supreme_SX1262_repeater
           - T_Beam_S3_Supreme_SX1262_repeater_bridge_espnow
@@ -130,6 +136,7 @@ jobs:
           - Tbeam_SX1276_repeater
           - Tbeam_SX1276_repeater_bridge_espnow
           - Xiao_nrf52_repeater
+          - Xiao_nrf52_repeater_bridge_nrf52
           - Xiao_nrf52_repeater_bridge_rs232
           - Xiao_S3_WIO_repeater
           - Xiao_S3_WIO_repeater_bridge_espnow

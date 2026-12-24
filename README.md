@@ -36,7 +36,7 @@ Compared with the upstream MeshCore release that lusofw is based on. Values are 
 
 "Every upgrade" means the value is reset on each firmware version change and anything you set by hand is lost. "Once" means a one-shot migration; your later changes stick. See [defaults migration](docs/lusofw.md#defaults-migration).
 
-Hardware listen-before-talk (`cad`) is off in both firmwares. The RS232 and ESP-NOW bridges come from upstream.
+Hardware listen-before-talk (`cad`) is off in both firmwares. The RS232 and ESP-NOW bridges come from upstream. The nRF52 wireless bridge is an open upstream PR.
 
 ### Added behaviour
 
@@ -62,6 +62,7 @@ Hardware listen-before-talk (`cad`) is off in both firmwares. The RS232 and ESP-
 | [Board fixes](docs/lusofw.md#board-fixes) | nRF52 DFU register, nRF52 direct GDFU OTA, T-LoRa V2.1 phantom button | all nRF52, T-LoRa V2.1 |
 | [Flash-erase UF2](docs/lusofw.md#build-changes) | Erases internal and QSPI file systems, then reboots into the UF2 drive for a clean install | supported nRF52 boards |
 | [Display](docs/lusofw.md#display) | Portuguese boot logo, LiPo battery curve | boards with a screen |
+| [nRF52 wireless bridge](docs/lusofw.md#nrf52-wireless-bridge) | Links nearby nRF52 repeaters over 2.4 GHz, even when their LoRa settings differ | repeater, `*_repeater_bridge_nrf52` builds |
 
 ### Links
 
