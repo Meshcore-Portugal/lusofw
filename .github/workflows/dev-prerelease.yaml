@@ -128,6 +128,7 @@ jobs:
           - RAK_3112_repeater_bridge_espnow
           - RAK_3112_repeater_bridge_rs232
           - RAK_3401_repeater
+          - RAK_3401_repeater_bridge_nrf52
           - RAK_4631_repeater
           - RAK_4631_repeater_bridge_nrf52
           - RAK_4631_repeater_bridge_rs232_serial1

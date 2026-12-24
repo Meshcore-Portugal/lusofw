@@ -181,15 +181,17 @@ Upstream reads most numeric arguments with `atoi()`, which turns `abc` into 0 an
 
 lusofw accepts only a whole decimal number (`bridge.txpower` also takes a minus sign) inside the command's range. For anything else it returns an error and keeps the old value. This covers `flood.max`, `flood.max.unscoped`, `flood.max.advert`, `flood.advert.interval`, `advert.interval`, `bridge.delay`, `bridge.baud`, `bridge.channel`, `bridge.txpower`, `extra.sf`, `tempradio` (SF, CR and minutes) and `setperm`. `setperm <pubkey>` followed by a space and no number still removes the entry.
 
+`set bridge.source` accepts `rx`, `tx`, `logRx` or `logTx` and returns an error for anything else. Upstream replies `OK` to `logRx` but selects `logTx`.
+
 ## nRF52 wireless bridge
 
 The `*_repeater_bridge_nrf52` builds link nearby repeaters through the nRF52's own 2.4 GHz radio. The repeaters can use different LoRa settings. The code is a port of [meshcore-dev/MeshCore#3514](https://github.com/meshcore-dev/MeshCore/pull/3514). It cannot talk to ESP-NOW bridges, because the nRF52 radio cannot send or receive Wi-Fi frames.
 
-Both ends need the same `bridge.channel` and `bridge.secret`. `bridge.txpower` sets the 2.4 GHz power. See [CLI commands](cli_commands.md) for the ranges. The bridge does not acknowledge or resend frames, so a collision or a single wrong bit loses the packet.
+The bridge is on by default. Both ends need the same `bridge.channel` and `bridge.secret`. Every lusofw build has the same default secret, so set your own to keep other bridges in range out of your link. `bridge.txpower` sets the 2.4 GHz power. See [CLI commands](cli_commands.md) for the ranges. The bridge does not acknowledge or resend frames, so a collision or a single wrong bit loses the packet.
 
 BLE and the bridge share one radio. `start ota` stops the bridge first. If OTA does not start, lusofw starts the bridge again. The upstream PR leaves it off.
 
-Builds exist for RAK4631, RAK3401, Heltec T114, Heltec T096, Xiao nRF52, SenseCAP Solar, ProMicro and Wio Tracker L1.
+Builds exist for RAK4631, RAK3401, Heltec T114, Heltec T096, Xiao nRF52, SenseCAP Solar, ProMicro and Wio Tracker L1. Releases do not include the Wio Tracker L1 bridge build, so compile that one yourself.
 
 ## Neighbours
 
