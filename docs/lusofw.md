@@ -189,7 +189,11 @@ The `*_repeater_bridge_nrf52` builds link nearby repeaters through the nRF52's o
 
 The bridge is on by default. Both ends need the same `bridge.channel` and `bridge.secret`. Every lusofw build has the same default secret, so set your own to keep other bridges in range out of your link. `bridge.txpower` sets the 2.4 GHz power. See [CLI commands](cli_commands.md) for the ranges. The bridge does not acknowledge or resend frames, so a collision or a single wrong bit loses the packet.
 
-BLE and the bridge share one radio. `start ota` stops the bridge first. If OTA does not start, lusofw starts the bridge again. The upstream PR leaves it off.
+BLE and the bridge share one radio. `start ota` stops the bridge first. If OTA does not start, the bridge starts again.
+
+Unplugging USB stops the crystal clock the radio needs. The bridge checks the clock and restarts itself when that happens.
+
+The port follows the PR up to commit `1b396058`, which changed the on-air format. Boards built from an older version of the PR cannot talk to this one, so flash both ends.
 
 Builds exist for RAK4631, RAK3401, Heltec T114, Heltec T096, Xiao nRF52, SenseCAP Solar, ProMicro and Wio Tracker L1. Releases do not include the Wio Tracker L1 bridge build, so compile that one yourself.
 
