@@ -22,8 +22,8 @@ extern EnvironmentSensorManager sensors;
   extern DISPLAY_CLASS display;
 #ifdef PIN_USER_BTN
   extern MomentaryButton user_btn;
-  extern UITask ui_task;
 #endif
+  extern UITask ui_task;
 #endif
 
 bool radio_init();

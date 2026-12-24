@@ -16,8 +16,8 @@ EnvironmentSensorManager sensors;
   DISPLAY_CLASS display;
 #ifdef PIN_USER_BTN
   MomentaryButton user_btn(PIN_USER_BTN, 1000, true);
-  UITask ui_task(&board, &display);
 #endif
+  UITask ui_task(&board, &display);
 #endif
 
 bool radio_init() {
