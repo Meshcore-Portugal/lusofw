@@ -191,7 +191,7 @@ The bridge is on by default. Both ends need the same `bridge.channel` and `bridg
 
 BLE and the bridge share one radio. `start ota` stops the bridge first. If OTA does not start, lusofw starts the bridge again. The upstream PR leaves it off.
 
-Builds exist for RAK4631, RAK3401, Heltec T114, Heltec T096, Xiao nRF52, SenseCAP Solar, ProMicro and Wio Tracker L1. Releases do not include the RAK3401 and Wio Tracker L1 bridge builds, so compile those yourself.
+Builds exist for RAK4631, RAK3401, Heltec T114, Heltec T096, Xiao nRF52, SenseCAP Solar, ProMicro and Wio Tracker L1. Releases do not include the Wio Tracker L1 bridge build, so compile that one yourself.
 
 ## Neighbours
 
