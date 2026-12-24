@@ -14,6 +14,7 @@
 
 cmake-*
 compile_commands.json
+graphify-out/
 out/
 platformio.local.ini
 venv/

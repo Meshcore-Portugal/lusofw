@@ -2,7 +2,6 @@
 
 #include "CustomSTM32WLx.h"
 #include "RadioLibWrappers.h"
-#include <lusofw/PacketFilter.h>
 #include "SX126xReset.h"
 #include <math.h>
 
@@ -21,6 +20,11 @@ public:
     ((CustomSTM32WLx *)_radio)->setMaxPayloadMillis(pm.payloadMillis);
   }
 
+  bool lastRxHadCRC() override {
+    bool crc = true;
+    ((CustomSTM32WLx *)_radio)->getLoRaRxHeaderInfo(NULL, &crc);
+    return crc;
+  }
   bool isReceivingPacket() override { 
     return ((CustomSTM32WLx *)_radio)->isReceiving();
   }
@@ -29,9 +33,6 @@ public:
   }
   float getLastRSSI() const override { return ((CustomSTM32WLx *)_radio)->getRSSI(); }
   float getLastSNR() const override { return ((CustomSTM32WLx *)_radio)->getSNR(); }
-#if defined(LUSOFW_PACKET_FILTER)
-  bool lastRxHasCRC() override { return PacketFilter::headerHasCRC((CustomSTM32WLx *)_radio); }
-#endif
 
   float packetScore(float snr, int packet_len) override {
     int sf = ((CustomSTM32WLx *)_radio)->spreadingFactor;

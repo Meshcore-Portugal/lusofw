@@ -1,6 +1,6 @@
 # How lusofw differs from MeshCore
 
-This page lists every behaviour change lusofw makes on top of upstream MeshCore. The current base is MeshCore v1.18.0 (`81dbae59`). The [README](../README.md#differences-from-upstream) has the summary tables; each section here explains one row. A PR that changes one of these behaviours updates this page and the README tables too.
+This page lists every behaviour change lusofw makes on top of upstream MeshCore. The [README](../README.md#differences-from-upstream) has the summary tables; each section here explains one row. A PR that changes one of these behaviours updates this page and the README tables too.
 
 Unless stated otherwise, a change applies to the repeater firmware only. Companion, room server and sensor firmware keep upstream behaviour except where a section says so.
 
@@ -119,6 +119,12 @@ Build flag: `LUSOFW_RADIO_AUTO_THRESH`. Code: `src/lusofw/InterferenceAuto.h`. A
 
 Upstream's companion firmware stores `int.thresh` with a default of `0` (off). lusofw applies it and defaults it to `auto`. Repeaters get `auto` through the migration. Room server and sensor keep upstream's default of `0` but accept `255`.
 
+### Busy-channel timeout
+
+The dispatcher no longer forces a transmission after four seconds of continuous busy verdicts. It records `ERR_EVENT_CAD_TIMEOUT`, restarts that diagnostic timer, and retries after the usual 120–360 ms delay. The packet stays queued until the channel clears or normal queue expiry removes it. A persistently busy or faulty receiver can therefore prevent transmission; the timeout is not a radio recovery mechanism.
+
+Measured with an RTL-SDR on two WSL3 boards at 433.175 MHz. An SF9 companion, with RSSI detection on and CAD off or on, queued an advert while a generator sent a 200-byte SF10 packet (5.48 s on air) whose preamble the companion had missed. The TX start and end of both radios were read from the IQ samples. Before the change, the advert started inside the generator packet in 9/10 trials with each setting, overlapping it by 12–260 ms. With the change, 0/10 with each setting; every advert started 18–490 ms after the generator's TX ended. The earlier serial-timestamp runs had reached the same verdicts (7/10 and 9/10 before, 0/10 and 0/10 after), including six RSSI+CAD trials at 433.375 MHz with live traffic. The patched repeater has not been hardware-validated. CAD defaults and scan parameters are unchanged. The two figures for this run are attached to the pull request that introduced the change.
+
 ### Noise floor
 
 The threshold is measured against a noise floor the radio keeps from RSSI samples. Code: `src/helpers/radiolib/RadioLibWrappers.cpp`.
@@ -137,13 +143,21 @@ Upstream ships `loop.detect` at `minimal`. lusofw sets it to `moderate` on every
 
 Upstream repeaters use 1-byte path hashes (`path.hash.mode 0`). lusofw uses 2 bytes (`path.hash.mode 1`) on repeaters, which cuts false matches between repeaters that share a first key byte. Companion firmware also defaults to 2 bytes on a fresh install. Companions that already saved prefs keep their stored value, which the app can change.
 
+## Per-type forwarding filter
+
+Build flag: `LUSOFW_PACKET_FILTER`, the same flag as the receive-side checks under [Core packet handling](#core-packet-handling). Code: `src/lusofw/PacketFilter.h`.
+
+Upstream's only per-type control is `flood.max.advert`. On repeaters, lusofw adds a rule per packet type: `deny` (all, `flood` or `direct`) and, for floods, a hop limit (`hops`) and a rate limit that allows bursts (`rate`). Direct private messages and their ACKs are always relayed. `flood.max.hash1`, `hash2` and `hash3` limit the hops of floods by path hash size, on repeaters and room servers.
+
+The filter starts off with no rules, and firmware upgrades do not change its settings. See [Packet filter](packet_filter.md) for the commands, the logic, examples, statistics and telemetry channels.
+
 ## Core packet handling
 
 These apply to every firmware type, since they live in `src/`.
 
 - Outbound packets that wait in the TX queue longer than 60 s are dropped and removed from the dedup table, so a later copy can still be relayed. Override with `MAX_PACKET_QUEUE_AGE_MS`.
 - After a busy channel the retry delay is a random value from 120 to 360 ms. Upstream picks 120, 240 or 360 ms, which can keep nearby nodes in lock-step.
-- With `LUSOFW_PACKET_FILTER` (on by default), received packets get two extra checks. Code: `src/lusofw/PacketFilter.cpp`. The LoRa header has only a 5-bit checksum, so a damaged header can clear its CRC flag. SX126x, LR11x0 and LR2021 radios then skip the payload CRC, and RadioLib returns the damaged payload as valid. The node drops any frame whose header says it has no CRC, since MeshCore always sends one. A driver error while reading the header also drops the frame; the filter fails closed. It also drops encrypted packets whose ciphertext isn't a multiple of 16 bytes, because AES always pads to a full block. That check runs before the direct-forward step, so a repeater doesn't relay a transit packet it would never decrypt itself, and only applies to payload version 1. It catches packets damaged before they reached this node. It can't catch a flipped bit that keeps the length intact.
+- Upstream MeshCore 1.19.0 drops any frame whose LoRa header says it has no CRC, since MeshCore always sends one. The LoRa header has only a 5-bit checksum, so a damaged header can clear its CRC flag; SX126x, LR11x0 and LR2021 radios then skip the payload CRC and RadioLib returns the damaged payload as valid. This check is always on. With `LUSOFW_PACKET_FILTER` (on by default), received packets get one more check. Code: `src/lusofw/PacketFilter.cpp`. The node drops encrypted packets whose ciphertext isn't a multiple of 16 bytes, because AES always pads to a full block. That check runs before the direct-forward step, so a repeater doesn't relay a transit packet it would never decrypt itself, and only applies to payload version 1. It catches packets damaged before they reached this node. It can't catch a flipped bit that keeps the length intact.
 
 The packet pool also ignores null packets and logs a possible double free.
 
@@ -159,6 +173,26 @@ A node can still spend the whole hour's allowance in one burst. It then stays si
 
 `set dutycycle` accepts 10-100%. The firmware clamps `af` to 0-9 on load, so lower values reverted to 10% on reboot.
 
+## CLI numbers
+
+Build flag: none. Code: `StrHelper::parseUInt` in `src/helpers/TxtDataHelpers.h`.
+
+Upstream reads most numeric arguments with `atoi()`, which turns `abc` into 0 and `12x` into 12. `set flood.max 256` also wraps to 0. The CLI replies `OK` and the repeater stops relaying floods.
+
+lusofw accepts only a whole decimal number (`bridge.txpower` also takes a minus sign) inside the command's range. For anything else it returns an error and keeps the old value. This covers `flood.max`, `flood.max.unscoped`, `flood.max.advert`, `flood.advert.interval`, `advert.interval`, `bridge.delay`, `bridge.baud`, `bridge.channel`, `bridge.txpower`, `extra.sf`, `tempradio` (SF, CR and minutes) and `setperm`. `setperm <pubkey>` followed by a space and no number still removes the entry.
+
+`set bridge.source` accepts `rx`, `tx`, `logRx` or `logTx` and returns an error for anything else. Upstream replies `OK` to `logRx` but selects `logTx`.
+
+## nRF52 wireless bridge
+
+The `*_repeater_bridge_nrf52` builds link nearby repeaters through the nRF52's own 2.4 GHz radio. The repeaters can use different LoRa settings. The code is a port of [meshcore-dev/MeshCore#3514](https://github.com/meshcore-dev/MeshCore/pull/3514). It cannot talk to ESP-NOW bridges, because the nRF52 radio cannot send or receive Wi-Fi frames.
+
+The bridge is on by default. Both ends need the same `bridge.channel` and `bridge.secret`. Every lusofw build has the same default secret, so set your own to keep other bridges in range out of your link. `bridge.txpower` sets the 2.4 GHz power. See [CLI commands](cli_commands.md) for the ranges. The bridge does not acknowledge or resend frames, so a collision or a single wrong bit loses the packet.
+
+BLE and the bridge share one radio. `start ota` stops the bridge first. If OTA does not start, lusofw starts the bridge again. The upstream PR leaves it off.
+
+Builds exist for RAK4631, RAK3401, Heltec T114, Heltec T096, Xiao nRF52, SenseCAP Solar, ProMicro and Wio Tracker L1. Releases do not include the Wio Tracker L1 bridge build, so compile that one yourself.
+
 ## Neighbours
 
 Repeater neighbours not heard for 48 hours are removed from the list.
@@ -173,9 +207,10 @@ With the `share` policy, adverts carry the GPS position. If there is no GPS fix 
 - `ENABLE_ADVERT_ON_BOOT` is off: repeaters, room servers and sensors do not advertise on boot.
 - GPS is removed from most variants. ThinkNode M4 builds keep it, as do the Heltec T114, SenseCAP MeshTracker X1, SenseCAP Solar P1, Seeed T1000-E, Wio Tracker L1, ThinkNode M8 and Muzi Base superIO companion builds.
 - Sensor drivers are cut to AHTx0, BME280, BMP280 and INA3221. SHTC3 is added on RAK4631 and RAK3112 (RAK1901). Upstream also builds SHT4x, LPS22HB, INA219, INA226, INA260, MLX90614, VL53L0X, BME680 and BMP085.
-- Extra build targets: Heltec V4 RS232 bridge, Heltec V4 R8 ESP-NOW bridge, SenseCap Solar RS232 bridge. The bridges themselves are upstream code.
+- Extra build targets: Heltec V4 RS232 bridge, Heltec V4 R8 ESP-NOW bridge, SenseCap Solar RS232 bridge. The bridges themselves are upstream code. The [nRF52 wireless bridge](#nrf52-wireless-bridge) has its own targets.
 - `MESH_DEBUG` and `LUSOFW_RADIO_DEBUG` are on in `platformio.ini`. Release builds strip them with `DISABLE_DEBUG=1`.
 - `LUSOFW_STEALTH_MODE` (off by default) makes a repeater ignore node discovery requests.
+- Each supported nRF52 board has a flash-erase UF2, built by the `<Board>_flash_erase` envs in `variants/flash_erase/platformio.ini`. The boards are Heltec T114, ProMicro, RAK3401, RAK4631, SenseCAP Solar and Xiao nRF52. Copy the file to the UF2 drive and it erases internal flash from `0xD4000` up to the bootloader at `0xF4000`, which holds both file systems. On boards with QSPI flash it also erases the whole external chip. It then reboots into the UF2 drive, ready for a clean firmware install. Every release ships these files. Add a board to the env file when lusofw starts building firmware for it.
 
 ## Board fixes
 

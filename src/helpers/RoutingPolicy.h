@@ -17,9 +17,26 @@ inline bool isFloodHopLimitExceeded(const Packet* packet, uint8_t flood_max,
   uint8_t hops = packet->getPathHashCount();
   if (hops >= flood_max) return true;
   if (packet->getRouteType() == ROUTE_TYPE_FLOOD && hops >= flood_max_unscoped) return true;
+  if (packet->getRouteType() == ROUTE_TYPE_TRANSPORT_FLOOD && packet->transport_codes[0] == 0 && hops >= flood_max_unscoped) return true;  // scope 0, treat as unscoped
   if (packet->getPayloadType() == PAYLOAD_TYPE_ADVERT && hops >= flood_max_advert) return true;
   return false;
 }
+
+#if defined(LUSOFW_PACKET_FILTER)
+// Most hops a path can hold for each hash size (index = hash size - 1): the
+// path field is MAX_PATH_SIZE bytes.
+static const uint8_t MAX_HOPS_PER_HASH_SIZE[3] = { MAX_PATH_SIZE / 1, MAX_PATH_SIZE / 2, MAX_PATH_SIZE / 3 };
+
+/**
+ * \brief  Test a flood packet against the hop limit for its path hash size.
+ * \param  max_hops  max hops for 1-, 2- and 3-byte hashes (flood.max.hash1..3)
+ * \returns  true if the packet has exceeded the limit, and must not be forwarded
+ */
+inline bool isHashSizeHopLimitExceeded(const Packet* packet, const uint8_t max_hops[3]) {
+  uint8_t size = packet->getPathHashSize();
+  return size >= 1 && size <= 3 && packet->getPathHashCount() >= max_hops[size - 1];
+}
+#endif
 
 /**
  * \brief  How a server routes a reply back to the requesting client.

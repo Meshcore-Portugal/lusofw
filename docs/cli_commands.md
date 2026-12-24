@@ -6,6 +6,7 @@ This document provides an overview of CLI commands that can be sent to MeshCore 
 
 - [Operational](#operational)
 - [Neighbors](#neighbors-repeater-only)
+- [Posts](#posts-room-server-only)
 - [Statistics](#statistics)
 - [Logging](#logging)
 - [Information](#info)
@@ -129,6 +130,19 @@ This document provides an overview of CLI commands that can be sent to MeshCore 
 
 ---
 
+## Posts (Room Server Only)
+
+### Post a message as the room server
+**Usage:**
+- `room.post <message>`
+
+**Parameters:**
+- `message`: The text of the post
+
+**Note:** The post is stored and pushed to logged-in clients like a client's post, with the room server as its author.
+
+---
+
 ## Statistics
 
 ### Clear Stats
@@ -141,6 +155,18 @@ This document provides an overview of CLI commands that can be sent to MeshCore 
 - `stats-core`
 
 **Serial Only:** Yes
+
+**Note:** Output format: `{"battery_mv":<mV>,"uptime_secs":<secs>,"errors":<flags>,"queue_len":<count>}`
+
+**Note:** `errors` is a bitmask shown as "Debug flags" in the app's repeater status.
+
+| Value | Flag | Meaning |
+|-------|------|---------|
+| 1 | `ERR_EVENT_FULL` | A packet failed to send because the memory pool was full. |
+| 2 | `ERR_EVENT_CAD_TIMEOUT` | After waiting 4 seconds for a gap, a packet was transmitted into a busy network. |
+| 4 | `ERR_EVENT_STARTRX_TIMEOUT` | The radio was out of receive mode for more than 8 seconds. |
+
+Flags stay set until the node reboots or `clear stats` is run.
 
 ---
 
@@ -215,6 +241,10 @@ This document provides an overview of CLI commands that can be sent to MeshCore 
 
 **Note:** Requires reboot to apply
 
+**Notes:** These settings control the setup of the radio parameters.
+Refer to the node's manual for the correct settings to use.
+**Setting a value too high or too low may violate the laws in your country.**
+
 ---
 
 #### View or change this node's transmit power
@@ -229,7 +259,9 @@ This document provides an overview of CLI commands that can be sent to MeshCore 
 
 **Default:** Varies by board
 
-**Notes:** This setting only controls the power level of the LoRa chip. Some nodes have an additional power amplifier stage which increases the total output. Refer to the node's manual for the correct setting to use. **Setting a value too high may violate the laws in your country.**
+**Notes:** This setting only controls the power level of the LoRa chip. Some nodes have an additional power amplifier stage which increases the total output.
+Refer to the node's manual for the correct setting to use.
+**Setting a value too high may violate the laws in your country.**
 
 ---
 
@@ -243,6 +275,10 @@ This document provides an overview of CLI commands that can be sent to MeshCore 
 - `sf`: Spreading factor (5-12)
 - `cr`: Coding rate (5-8)
 - `timeout_mins`: Duration in minutes (must be > 0; values above 35791 saturate at 35791, about 24.8 days)
+
+**Notes:** These settings control the setup of the radio parameters.
+Refer to the node's manual for the correct settings to use.
+**Setting a value too high or too low may violate the laws in your country.**
 
 **Note:** This is not saved to preferences and will clear on reboot
 
@@ -397,6 +433,23 @@ This document provides an overview of CLI commands that can be sent to MeshCore 
 **Set by build flag:** `ROOM_PASSWORD` (Room Server only)
 
 **Default:** `<blank>`
+
+---
+
+#### View or change this node's read-only password
+**Usage:**
+- `get ro.password`
+- `set ro.password <password>`
+- `set ro.password` (clears it)
+
+**Parameters:**
+- `password`: Read-only password, must differ from the admin and guest passwords
+
+**Default:** `<blank>` (read-only logins disabled)
+
+**Note:** Repeater and Sensor only. Logins with this password get the read-only role (full telemetry, subscriptions) but are not saved to the ACL, so changing it revokes access after the next reboot. On a sensor, location is withheld from these logins.
+
+**Note:** On a sensor, a blank guest password disables guest logins.
 
 ---
 
@@ -588,6 +641,9 @@ This document provides an overview of CLI commands that can be sent to MeshCore 
 
 > **Note:** Added in firmware v1.15.0
 
+**Notes:** Refer to the node's manual for the correct settings to use.
+**Setting a value too high may violate the laws in your country.**
+
 ---
 
 #### View or change the airtime factor (duty cycle limit)
@@ -723,6 +779,121 @@ This document provides an overview of CLI commands that can be sent to MeshCore 
 - `value`: Maximum flood hop count (0-64) for an advert packet
 
 **Default:** `8`
+
+---
+
+#### Limit the number of hops for a path hash size
+**Usage:**
+- `get flood.max.hash1`
+- `set flood.max.hash1 <value>`
+- `get flood.max.hash2`
+- `set flood.max.hash2 <value>`
+- `get flood.max.hash3`
+- `set flood.max.hash3 <value>`
+
+**Parameters:**
+- `value`: Maximum flood hop count for a packet whose path is built from 1-byte (`hash1`, 0-64), 2-byte (`hash2`, 0-32) or 3-byte (`hash3`, 0-21) hashes. The maximum is the number of hops a 64-byte path can hold at that hash size. A packet is only subject to the limit of its own hash size.
+
+**Default:** `64`, `32`, `21`. A path cannot hold more hops than that, so the defaults add no limit.
+
+**Build flag:** `LUSOFW_PACKET_FILTER` (on by default)
+
+**Note:** A 1-byte hash matches 1 in 256 repeaters, so a long 1-byte path can deliver a packet to the wrong node; with `flood.max.hash1 0` the repeater does not repeat such floods at all. `hash2` and `hash3` bound how far the longer-hash modes travel, for example `set flood.max.hash2 16`. Applied together with `flood.max`, `flood.max.unscoped` and `flood.max.advert` (the lowest wins). These limits do not need `packet.filter on`. See [Packet filter](packet_filter.md#hop-limits-by-path-hash-size).
+
+---
+
+#### Per-packet-type forwarding filter (repeater)
+**Usage:**
+- `get filter`
+- `get filter <type>`
+- `set filter <type> off`
+- `set filter <type> deny`
+- `set filter <type> deny flood`
+- `set filter <type> deny direct`
+- `set filter <type> hops <value>`
+- `set filter <type> rate <soft> <hard>`
+- `set filter <type> rate off`
+- `get filter.stats`
+
+See [Packet filter](packet_filter.md) for the logic behind each rule and more examples.
+
+**Parameters:**
+- `type`: one of `req`, `resp`, `txt`, `ack`, `advert`, `grp_txt`, `grp_data`, `anon_req`, `path`, `trace`, `multipart`, `control`, `raw`. `txt` is private messages and `grp_txt` is channel messages, so a rule for them limits what users can send through this repeater.
+- `off`: removes the whole rule, so the type is not filtered (default)
+- `deny`: never repeats that type, flood or direct. `deny flood` and `deny direct` block one kind and leave the other as it was. Packets addressed to the repeater itself are still processed. Direct `txt`, `ack` and `multipart` are always repeated, so `deny` and `deny direct` return an error for them.
+- `hops <value>`: floods only. Repeats the type while fewer than `value` repeaters have relayed it (1-64, `255` = no cap). Replaces a flood deny.
+- `rate <soft> <hard>`: floods only. Per-period quota, in packets the repeater repeats (`0-255`, `soft <= hard`). The first `soft` go out at once (a burst); between `soft` and `hard` the repeater repeats one packet every `period / (hard - soft)`; at `hard` the type is not repeated until older packets leave the period. Under constant traffic this settles at about `hard - soft` packets per period. `0 0` or `rate off` disables the quota. The hop cap and the quota can be combined. Replaces a flood deny.
+- `rate off`: removes the quota, keeps the rest of the rule.
+
+`trace`, `multipart`, `control` and `raw` never travel as floods, so `deny flood`, `hops` and `rate` return an error for them.
+
+The rules apply only while `packet.filter` is `on` (below). The period is set with `filter.period`. The rule is checked after `flood.max.*`, loop detection and the region checks, so a packet they drop does not spend quota. The counters live in RAM and reset on reboot.
+
+**Default:** every type `off`.
+
+**Build flag:** `LUSOFW_PACKET_FILTER` (on by default)
+
+**Example:** `set filter grp_data hops 3` then `set filter grp_data rate 5 20` keeps group datagrams within 3 hops, lets 5 through at once and then one every 4 s (period 60 s), never more than 20 per minute. Use `set packet.filter on` to apply the rules. `get filter` lists every type with a rule: `> packet.filter=on period=60s: grp_data:hops=3 rate=5/20`.
+
+**Statistics:** `get filter <type>` adds `passed=N dropped=M` for that type. `get filter.stats` returns one line with what each half of the packet filter dropped and why:
+
+```
+> rx 3/1 pass 1203 deny 0 hops 12 pace 28 hard 2 hash 150/0/0 last: advert hash1 hops=5 12s ago
+```
+
+- `rx <nocrc>/<misaligned>`: received frames dropped because the LoRa header had no CRC, or because an encrypted payload was not block-aligned
+- `pass`: packets the per-type filter checked and repeated. Nothing is counted while `packet.filter` is `off`
+- `deny`, `hops`: dropped by the per-type rules
+- `pace`, `hard`: dropped by the quota, between soft and hard (burst spent) and at the hard limit. Raise `soft` and `hard` together for larger bursts, or only `hard` for more traffic over time
+- `hash <1>/<2>/<3>`: dropped by `flood.max.hash1`, `hash2` and `hash3`
+- `last`: the most recent forwarding drop: type, reason, hop count and how long ago
+
+The counters live in RAM: `clear stats` resets them, and so does a reboot.
+
+---
+
+#### Quota period of the per-packet-type filter
+**Usage:**
+- `get filter.period`
+- `set filter.period <seconds>`
+
+**Parameters:**
+- `seconds`: length of the period used by every `set filter <type> rate` quota (10-3600)
+
+**Default:** `60`
+
+**Build flag:** `LUSOFW_PACKET_FILTER` (on by default)
+
+---
+
+#### Enable or disable the per-packet-type filter
+**Usage:**
+- `get packet.filter`
+- `set packet.filter <state>`
+
+**Parameters:**
+- `state`: `on` applies every `set filter` rule; `off` repeats every type as if unfiltered, without counting quota. The rules are kept.
+
+**Default:** `off`
+
+**Build flag:** `LUSOFW_PACKET_FILTER` (on by default)
+
+---
+
+#### Reset the packet filter to its defaults
+**Usage:**
+- `filter.defaults`
+
+Resets the packet filter at once, with no reboot:
+
+- `packet.filter` `off`
+- every type `off`
+- `filter.period` `60`
+- `flood.max.hash1`, `hash2`, `hash3` = `64`, `32`, `21`
+
+Rules you had set are lost. The statistics are kept; use `clear stats` to reset them.
+
+**Build flag:** `LUSOFW_PACKET_FILTER` (on by default)
 
 ---
 
@@ -1012,9 +1183,16 @@ region save
 ---
 ### GPS (When GPS support is compiled in)
 
-#### View or change GPS state
+#### View GPS state
 **Usage:**
 - `gps`
+
+**Note:** Reports the requested state, receiver activity, last-fix status (last fix gives number of sats and how long ago was the fix), and mode. In periodic mode, `waiting` means the receiver is off between acquisitions; the last fix remains available. `off(hw)` means a hardware GPS switch is off.
+
+---
+
+#### Change GPS state
+**Usage:**
 - `gps <state>`
 
 **Parameters:**
@@ -1022,15 +1200,94 @@ region save
 
 **Default:** `off`
 
-**Note:** Output format:
-- `off` when the GPS hardware is disabled
-- `on, {active|deactivated}, {fix|no fix}, {sat count} sats` when the GPS hardware is enabled
+---
+
+#### View or change the GPS acquisition period
+**Usage:**
+- `gps period`
+- `gps period <value>`
+
+**Parameters:**
+- `value`: `0` for continuous tracking, or a period. The value can be postfixed with `s`, `m`, `h` or `d` to specify the unit (seconds by default).
+
+**Note:** A periodic acquisition stops after receiving a valid fix, then resumes after the configured period. Without a fix it stops after 5 minutes (`GPS_PERIODIC_ACQUISITION_TIMEOUT_MS`), or, until the first fix since boot, after the first fix timeout (see `gps firstfix`).
+
+---
+
+#### View or change the first fix timeout
+**Usage:**
+- `gps firstfix`
+- `gps firstfix <value>`
+
+**Parameters:**
+- `value`: `0` for no limit, or a duration up to `1d`. The value can be postfixed with `s`, `m`, `h` or `d` to specify the unit (seconds by default).
+
+**Default:** `1h` (`GPS_FIRST_FIX_TIMEOUT_MS`)
+
+**Note:** In periodic mode, limits an acquisition until the first valid fix since boot. A cold start can take much longer than the usual 5 minutes with a weak sky view; after the limit the GPS sleeps for the period and tries again. Saved with the other GPS settings.
+
+---
+
+#### View the last GPS fix
+**Usage:**
+- `gps fix`
+
+**Output:**
+- `> Fix (n sat): <lat>, <lon>`: the GPS currently has a fix.
+- `> Last fix <age> ago (n sat)[, acq <time>]: <lat>, <lon>`: position of the last valid fix; `acq` is shown only while the receiver is running and shows how for how long the gps has been trying to get a fix.
+- `> No fix[, acq <time>]`: no valid fix since the node started.
+
+**Note:** Ages and durations are given in `s`, `m` or `h`.
 
 ---
 
 #### Sync this node's clock with GPS time
 **Usage:** 
 - `gps sync`
+
+---
+
+#### On demand GPS fix
+**Usage:**
+- `gps once`
+- `gps once -s`
+
+**Parameters:**
+- `-s`: also sync this node's clock with GPS time (as `gps sync`)
+
+**Note:** Starts an acquisition now. If the GPS is off, it is switched and kept on until a valid fix and then turned off.
+
+**Reply:** `OK - turning on and acquiring` (GPS was off), `OK - waking gps` (periodic mode, receiver off between acquisitions) or `OK - gps already on`. `Error, gps hw switch off` if a hardware GPS switch is off, `Error, gps once not supported`.
+
+---
+
+#### View GPS time to first fix statistics
+**Usage:**
+- `gps fix_stats`
+
+**Output:** `> ttf:<last>/<max> ok:<n> miss:<n>`: last and maximum time between a start of the GPS and its first valid fix, then the last count of consecutive starts with a fix (`ok`) or without one (`miss`).
+
+---
+
+#### View GPS diagnostics
+**Usage:**
+- `gps diag`
+
+---
+
+#### GPS anti-spoofing guard (When built with `GPS_GUARD`)
+With `GPS_GUARD`, a fix becomes the node's last fix (position, telemetry, adverts) only after it passes plausibility checks: at least `GPS_GUARD_MIN_SATS` satellites, HDOP ≤ `GPS_GUARD_MAX_HDOP10`/10, inside the optional build-time region (`GPS_GUARD_LAT_MIN/MAX`, `GPS_GUARD_LON_MIN/MAX`), within the fence around the node's configured `lat`/`lon` (if set), no jump faster than `GPS_GUARD_MAX_SPEED_KMH`, and `GPS_GUARD_STABLE_FIXES` consistent fixes in a row. An unverified position is never reported.
+
+GPS time is written to the clock only while such a fix is current, never earlier than the firmware build date, and, once the clock holds a plausible time (from the build date to 10 years after it), only within `GPS_GUARD_TIME_MAX_STEP` seconds for the first sync and within clock drift (`GPS_GUARD_TIME_DRIFT_BASE` s + `GPS_GUARD_TIME_DRIFT_PPM`) afterwards. Setting the clock manually (`time`, `clock sync`) resets that anchor. A clock outside that window (e.g. a bogus date in 2080) is corrected by the first trusted fix.
+
+Covers serial NMEA receivers (`MicroNMEALocationProvider`).
+
+**Usage:**
+- `gps guard`: status, e.g. `> ok 7sat time ok +1s`, `> rej region time rej nofix`, `> ok 7sat time wait` (last check passed, no current trusted fix to check again, e.g. GPS asleep between periodic fixes), or `... ALERT gps-clk +3600s 75m` when a trusted fix has disagreed with the clock by the same offset for `GPS_GUARD_ALERT_MIN` minutes.
+- `gps guard on`, `gps guard off`: turn the guard on or off (saved, default on). While off, every fix and GPS time is accepted and `gps guard` shows `off`.
+- `gps guard accept`: while an alert is active, confirm that the GPS time is right and apply it to the clock.
+- `gps fence`, `gps fence <metres>`: fence radius around the configured `lat`/`lon` (`0` = off). Default `GPS_GUARD_FENCE_M` (1000); a value set here is saved.
+- `gps ref`: the reference position; follows `set lat`, `set lon` and `gps setloc`.
 
 ---
 
@@ -1042,6 +1299,8 @@ region save
 
 #### View or change the GPS advert policy
 **Usage:**
+- `get advert.loc`
+- `set advert.loc <policy>`
 - `gps advert`
 - `gps advert <policy>`
 
@@ -1049,9 +1308,11 @@ region save
 - `policy`: `none`|`share`|`prefs` 
   - `none`: don't include location in adverts
   - `share`: share gps location (from SensorManager)
-  - `prefs`: location stored in node's lat and lon settings
+  - `prefs`: location stored in node's lat and lon settings (can be different from gps value)
 
 **Default:** `prefs`
+
+**Note:** `gps advert` command is the old format but is only accessible when a gps is attached to the unit. It has been kept for compatibility but one should prefer using `get/set` commands instead.
 
 ---
 
@@ -1083,6 +1344,8 @@ region save
 #### View the compiled bridge type
 **Usage:** `get bridge.type`
 
+**Returns:** `rs232`, `espnow`, `nrf52-wireless`, or `none` when the build has no bridge
+
 ---
 
 #### View or change the bridge enabled flag
@@ -1093,7 +1356,7 @@ region save
 **Parameters:**
 - `state`: `on`|`off`
 
-**Default:** `off`
+**Default:** `on`
 
 ---
 
@@ -1116,10 +1379,12 @@ region save
 
 **Parameters:**
 - `source`: 
-  - `logRx`: bridges received packets
-  - `logTx`: bridges transmitted packets
+  - `rx`: bridges received packets
+  - `tx`: bridges transmitted packets
 
-**Default:** `logTx`
+**Default:** `tx`
+
+**Note:** `get` shows these values as `logRx` and `logTx`. `set` accepts those names too, and returns an error for anything else.
 
 ---
 
@@ -1135,25 +1400,41 @@ region save
 
 ---
 
-#### View or change the channel used for bridging (ESPNow only)
+#### View or change the channel used for bridging (ESP-NOW and nRF52 only)
 **Usage:**
 - `get bridge.channel`
 - `set bridge.channel <channel>`
 
 **Parameters:**
-- `channel`: Channel number (1-14)
+- `channel`:
+  - ESP-NOW: Wi-Fi channel number (1-14)
+  - nRF52: `1` = 2482 MHz (default), `2` = 2450 MHz, `3` = 2424 MHz. These sit in the gaps between Wi-Fi channels 1/6/11 and the BLE advertising channels
 
 ---
 
-#### Set the ESP-Now secret
+#### Set the ESP-NOW / nRF52 bridge secret
 **Usage:** 
 - `get bridge.secret`
 - `set bridge.secret <secret>`
 
 **Parameters:**
-- `secret`: ESP-NOW bridge secret, up to 15 characters
+- `secret`: bridge secret, up to 15 characters
 
-**Default:** Varies by board
+**Default:** `LVSITANOS`
+
+---
+
+#### View or change the transmit power of the bridge (nRF52 only)
+**Usage:**
+- `get bridge.txpower`
+- `set bridge.txpower <dbm>`
+
+**Parameters:**
+- `dbm`: Transmit power in dBm (-20 to 8 on nRF52840). Values between the radio's supported steps (8, 7, 6, 5, 4, 3, 2, 0, -4, -8, -12, -16, -20) are rounded down, and the reply shows the power actually used.
+
+**Default:** `4`
+
+**Note:** The nRF52 bridge (`bridge.type` = `nrf52-wireless`) uses its own 2.4GHz protocol (1Mbit GFSK) that mimics ESP-NOW. nRF52 and ESP-NOW bridges can't talk to each other, because the nRF52 radio can't transmit or receive Wi-Fi frames. The nRF52 bridge needs a 2.4GHz (BLE) antenna attached and can't run while BLE is active. Starting OTA stops the bridge. If OTA does not start, the bridge resumes.
 
 ---
 

@@ -7,9 +7,11 @@
 #include <helpers/RegionMap.h>
 #include <helpers/ConfigSerializer.h>
 #include <helpers/CommonRadioPrefs.h>
+#include <helpers/CommonGpsPrefs.h>
 #include <helpers/DynamicConfigSerializer.h>
+#include <lusofw/PacketFilter.h>
 
-#if defined(WITH_RS232_BRIDGE) || defined(WITH_ESPNOW_BRIDGE)
+#if defined(WITH_RS232_BRIDGE) || defined(WITH_ESPNOW_BRIDGE) || defined(WITH_NRF52_WIRELESS_BRIDGE)
 #define WITH_BRIDGE
 #endif
 
@@ -37,6 +39,7 @@ public:
   float rx_delay_base = 0;
   float tx_delay_factor = 0;
   char guest_password[16];
+  char ro_password[16];
   float direct_tx_delay_factor = 0;
   uint32_t guard;
   uint8_t sf = 0;
@@ -47,6 +50,12 @@ public:
   uint8_t flood_max = 0;
   uint8_t flood_max_unscoped = 0;
   uint8_t flood_max_advert = 0;
+#if defined(LUSOFW_PACKET_FILTER)
+  uint8_t flood_max_hash[3] = {64, 32, 21};  // max hops for floods by path hash size (1, 2, 3 bytes)
+  uint8_t filter_enabled = 0;       // master switch for type_filter (`set packet.filter on|off`)
+  uint16_t filter_period = PacketFilter::Window::DEFAULT_PERIOD_S;  // seconds
+  PacketFilter::Rule type_filter[16];   // one per PAYLOAD_TYPE
+#endif
   uint8_t interference_threshold = 0;
   uint8_t agc_reset_interval = 0; // secs / 4
   // Bridge settings
@@ -54,13 +63,18 @@ public:
   uint16_t bridge_delay = 0;  // milliseconds (default 500 ms)
   uint8_t bridge_pkt_src = 0; // 0 = logTx, 1 = logRx (default logTx)
   uint32_t bridge_baud = 0;   // 9600, 19200, 38400, 57600, 115200 (default 115200)
-  uint8_t bridge_channel = 0; // 1-14 (ESP-NOW only)
-  char bridge_secret[16]; // for XOR encryption of bridge packets (ESP-NOW only)
+  uint8_t bridge_channel = 0; // 1-14 (ESP-NOW), 1-3 (nRF52)
+  char bridge_secret[16]; // for XOR encryption of bridge packets (ESP-NOW and nRF52)
+  int8_t bridge_tx_power = 0; // dBm (nRF52 2.4GHz bridge only)
   // Power setting
   uint8_t powersaving_enabled = 0; // boolean
   // Gps settings
   uint8_t gps_enabled = 0;
   uint32_t gps_interval = 0; // in seconds
+  uint32_t gps_period = 0; // periodic acquisition interval in seconds
+  int32_t gps_fence = -1;   // GPS_GUARD fence in metres, 0 = off, -1 = build default
+  int32_t gps_first_fix = -1; // first-fix timeout in seconds, 0 = no limit, -1 = build default
+  uint8_t gps_guard = 1;    // GPS_GUARD on/off
   uint8_t advert_loc_policy = 0;
   uint32_t discovery_mod_timestamp = 0;
   float adc_multiplier = 0;
@@ -118,8 +132,8 @@ private:
     void setIntThresh(uint8_t t) override { _parent->interference_threshold = t; markDirty(); }
     uint8_t getRxGain() const override { return _parent->rx_boosted_gain; }
     void setRxGain(uint8_t g) override { _parent->rx_boosted_gain = g; markDirty(); }
-    uint8_t getTxPower() const override { return _parent->tx_power_dbm; }
-    void setTxPower(uint8_t dbm) override { _parent->tx_power_dbm = dbm; _parent->radio_manual = 1; markDirty(); }  // lusofw: AutoRegions must not override
+    int8_t getTxPower() const override { return _parent->tx_power_dbm; }
+    void setTxPower(int8_t dbm) override { _parent->tx_power_dbm = dbm; _parent->radio_manual = 1; markDirty(); }  // lusofw: AutoRegions must not override
     float getRxDelay() const override { return _parent->rx_delay_base; }
     void setRxDelay(float d) override { _parent->rx_delay_base = d; markDirty(); }
     uint16_t getAgcResetInt() const override { return _parent->agc_reset_interval * 4; }
@@ -147,24 +161,57 @@ private:
       def("delay", _parent->bridge_delay);  // milliseconds (default 500 ms)
       def("src", _parent->bridge_pkt_src); // 0 = logTx, 1 = logRx (default logTx)
       def("baud", _parent->bridge_baud);   // 9600, 19200, 38400, 57600, 115200 (default 115200)
-      def("ch", _parent->bridge_channel); // 1-14 (ESP-NOW only)
-      def("secret", _parent->bridge_secret, sizeof(_parent->bridge_secret)); // for XOR encryption of bridge packets (ESP-NOW only)
+      def("ch", _parent->bridge_channel); // 1-14 (ESP-NOW), 1-3 (nRF52)
+      def("secret", _parent->bridge_secret, sizeof(_parent->bridge_secret)); // for XOR encryption of bridge packets (ESP-NOW and nRF52)
+      def("txpwr", _parent->bridge_tx_power); // dBm (nRF52 2.4GHz bridge only)
     }
   public:
     BridgePrefs(NodePrefs* parent) : _parent(parent) { }
   };
   BridgePrefs bridge;
 
-  class GPSPrefs : public ConfigSerializer {
+  class GPSPrefs : public CommonGpsPrefs {
     NodePrefs* _parent;
   protected:
     void structure() override {
       def("en", _parent->gps_enabled); // boolean
       def("int", _parent->gps_interval);   // interval in seconds
+      def("period", _parent->gps_period);  // periodic acquisition interval in seconds
       def("adv_loc", _parent->advert_loc_policy);
+      def("ffix", _parent->gps_first_fix);
+#ifdef GPS_GUARD
+      def("fence", _parent->gps_fence);
+      def("guard", _parent->gps_guard);
+#endif
     }
   public:
     GPSPrefs(NodePrefs* parent) : _parent(parent) { }
+    bool isGpsEnabled() const override { return _parent->gps_enabled; }
+    void setGpsEnabled(bool enabled) override { _parent->gps_enabled = enabled; markDirty(); }
+    uint32_t getGpsPeriod() const override { return _parent->gps_period; }
+    void setGpsPeriod(uint32_t seconds) override { _parent->gps_period = seconds; markDirty(); }
+    bool getFirstFixTimeout(uint32_t& seconds) const override {
+      if (_parent->gps_first_fix < 0) return false;
+      seconds = (uint32_t)_parent->gps_first_fix;
+      return true;
+    }
+    void setFirstFixTimeout(uint32_t seconds) override { _parent->gps_first_fix = (int32_t)seconds; markDirty(); }
+    bool getGuardFence(uint32_t& metres) const override {
+      if (_parent->gps_fence < 0) return false;
+      metres = (uint32_t)_parent->gps_fence;
+      return true;
+    }
+    void setGuardFence(uint32_t metres) override { _parent->gps_fence = (int32_t)metres; markDirty(); }
+    bool getGuardEnabled(bool& enabled) const override {
+      enabled = _parent->gps_guard != 0;
+      return true;
+    }
+    void setGuardEnabled(bool enabled) override { _parent->gps_guard = enabled ? 1 : 0; markDirty(); }
+    bool getGuardReference(double& lat, double& lon) const override {
+      lat = _parent->node_lat;
+      lon = _parent->node_lon;
+      return true;
+    }
   };
   GPSPrefs gps;
 
@@ -180,8 +227,26 @@ private:
   };
   PowerPrefs power;
 
+#if defined(LUSOFW_PACKET_FILTER)
+  class TypeRulePrefs : public ConfigSerializer {
+    PacketFilter::Rule* _rule = NULL;
+  protected:
+    void structure() override {
+      def("deny", _rule->deny);
+      def("hops", _rule->max_hops);
+      def("soft", _rule->soft);
+      def("hard", _rule->hard);
+    }
+  public:
+    void bind(PacketFilter::Rule* rule) { _rule = rule; }
+  };
+#endif
+
   class RepeatPrefs : public ConfigSerializer {
     NodePrefs* _parent;
+#if defined(LUSOFW_PACKET_FILTER)
+    TypeRulePrefs flt[16];
+#endif
   protected:
     void structure() override {
       def("disable", _parent->disable_fwd);
@@ -189,9 +254,24 @@ private:
       def("f_max_uns", _parent->flood_max_unscoped);
       def("f_max_adv", _parent->flood_max_advert);
       def("loop", _parent->loop_detect);
+#if defined(LUSOFW_PACKET_FILTER)
+      def("f_max_h1", _parent->flood_max_hash[0]);
+      def("f_max_h2", _parent->flood_max_hash[1]);
+      def("f_max_h3", _parent->flood_max_hash[2]);
+      def("flt_en", _parent->filter_enabled);
+      def("flt_prd", _parent->filter_period);
+      for (uint8_t i = 0; i < 16; i++) {   // one sub-object per named payload type
+        const char* name = PacketFilter::typeName(i);
+        if (name != NULL) def(name, flt[i]);
+      }
+#endif
     }
   public:
-    RepeatPrefs(NodePrefs* parent) : _parent(parent) { }
+    RepeatPrefs(NodePrefs* parent) : _parent(parent) {
+#if defined(LUSOFW_PACKET_FILTER)
+      for (uint8_t i = 0; i < 16; i++) flt[i].bind(&parent->type_filter[i]);
+#endif
+    }
   };
   RepeatPrefs repeat;
 
@@ -213,6 +293,7 @@ protected:
     def("name", node_name, sizeof(node_name));
     def("pass", password, sizeof(password));
     def("guest", guest_password, sizeof(guest_password));
+    def("ro_pass", ro_password, sizeof(ro_password));
     def("owner", owner_info, sizeof(owner_info));
     def("adv_int", advert_interval);
     def("f_adv_int", flood_advert_interval);
@@ -233,15 +314,17 @@ public:
     node_name[0] = 0;
     password[0] = 0;
     guest_password[0] = 0;
+    ro_password[0] = 0;
     bridge_secret[0] = 0;
     owner_info[0] = 0;
   }
 
   CommonRadioPrefs* getRadioPrefs() { return &radio; }
+  CommonGpsPrefs* getGpsPrefs() { return &gps; }
   KeyValueStore* getCustom() { return &custom; }
 
-  bool isDirty() const override { return ConfigSerializer::isDirty() || radio.isDirty() || custom.isDirty(); }
-  void clearDirty() override { ConfigSerializer::clearDirty(); radio.clearDirty(); custom.clearDirty(); }
+  bool isDirty() const override { return ConfigSerializer::isDirty() || radio.isDirty() || gps.isDirty() || custom.isDirty(); }
+  void clearDirty() override { ConfigSerializer::clearDirty(); radio.clearDirty(); gps.clearDirty(); custom.clearDirty(); }
 };
 
 class CommonCLICallbacks {
