@@ -12,21 +12,22 @@ Build flag: none (always on for repeaters). Code: `src/lusofw/Defaults.cpp`.
 
 The repeater stores the firmware version it last booted in `/lusofw`. When the running version differs (including the first boot after flashing), it rewrites some preferences, saves them, stamps the new version and reboots once.
 
-These five settings are reset on every version change. Values you set with the CLI are lost on each upgrade:
+These four settings are reset on every version change. Values you set with the CLI are lost on each upgrade:
 
 | Setting | Value after upgrade |
 |---|---|
 | `advert.interval` | `0` (off) |
 | `flood.advert.interval` | `23` |
 | `loop.detect` | `moderate` |
-| `path.hash.mode` | `1` (2-byte hashes) |
 | `advert.loc.policy` | `prefs` |
 
-These are one-shot migrations. They run once, when upgrading from an older version or on a fresh install, and your later changes are kept:
+At every boot, `path.hash.mode` is set to `1` (2-byte hashes), and `txdelay`, `rxdelay` and `direct.txdelay` are set from the [stored tier](#repeater-tiers).
+
+These are one-shot migrations. They run once, when upgrading from an older version or on a fresh install:
 
 | From version older than | Change |
 |---|---|
-| 2026.7.1 | `af` set to `1.0`. `txdelay` 0.5, `rxdelay` 0.0, `direct.txdelay` 0.3. On a node with no stored tier, [tier 3](#repeater-tiers) then replaces these three with 0.3 / 3.0 / 0.1. |
+| 2026.7.1 | `af` set to `1.0`. |
 | 2026.9.1-rc4 | `radio_manual` latch inferred: set if `af` is not 1.0 or `tx` is not the board default. |
 | 2026.9.1 | `cad` turned off. `int.thresh` set to `auto` (255) if it was `0`. RX boosted gain turned on (SX1262/SX1268). The legacy `#portugal` region is removed. |
 
@@ -34,7 +35,7 @@ The companion firmware runs its own one-shot migration: the first time it loads 
 
 ## Repeater tiers
 
-Build flag: none. Code: `src/lusofw/RepeaterRole.h`. CLI: `set tier <0-3>`, `get tier`.
+Build flag: none. Code: `src/lusofw/RepeaterRole.h`, applied at boot by `src/lusofw/Defaults.cpp`. CLI: `set tier <0-3>`, `get tier`.
 
 A tier sets the three retransmit delay factors in one go. Higher sites wait longer, so lower nodes nearby get the first chance to relay.
 
@@ -46,7 +47,7 @@ A tier sets the three retransmit delay factors in one go. Higher sites wait long
 | 3 | Personal, indoor | 0.1 | 3.0 | 0.3 |
 | upstream | | 0.3 | 0.0 | 0.5 |
 
-A node with no stored tier gets tier 3 at boot, after the defaults migration, so fresh installs run the tier 3 delays. A node that already has a tier keeps it. Nodes installed fresh on an older build may report tier 3 while running the upstream delays. Run `set tier 3` (or your real tier) once to fix them.
+A node with no stored tier gets tier 3 at boot, after the defaults migration, so fresh installs run the tier 3 delays. A node that already has a tier keeps it. Nodes installed fresh on an older build may report tier 3 while running the upstream delays. They are corrected automatically at boot, according to the stored tier.
 
 ## Automatic regions
 

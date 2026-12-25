@@ -528,7 +528,7 @@ Refer to the node's manual for the correct settings to use.
 
 ### Routing
 
-**Note:** On every firmware version change, lusofw repeaters reset these settings to their firmware defaults, discarding any user-set values: `advert.interval`, `advert.loc.policy`, `flood.advert.interval`, `loop.detect` and `path.hash.mode`. See [defaults migration](lusofw.md#defaults-migration).
+**Note:** On every firmware version change, lusofw repeaters reset these settings to their firmware defaults, discarding any user-set values: `advert.interval`, `advert.loc.policy`, `flood.advert.interval` and `loop.detect`. `path.hash.mode` is reset at every boot. See [defaults migration](lusofw.md#defaults-migration).
 
 #### View or change this node's repeat flag
 **Usage:**
@@ -554,7 +554,7 @@ Refer to the node's manual for the correct settings to use.
   - `2`: 3 Byte hash size (16,777,216 unique ids)[21 max flood]
   - `3`: DO NOT USE (Reserved) 
 
-**Default:** `1` on repeaters (reset on every firmware upgrade) and companions, `0` elsewhere
+**Default:** `1` on repeaters (reset at every boot) and companions, `0` elsewhere
 
 **Note:** the 'path.hash.mode' sets the low-level ID/hash encoding size used when the repeater adverts. This setting has no impact on what packet ID/hash size this repeater forwards, all sizes should be forwarded on firmware >= 1.14. This feature was added in firmware 1.14
 

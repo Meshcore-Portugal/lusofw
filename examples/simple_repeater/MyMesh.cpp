@@ -1218,11 +1218,7 @@ void MyMesh::begin(FILESYSTEM *fs) {
   bool migrated = strcmp(oldVersion, FIRMWARE_VERSION) != 0 &&
                   LusoDefaults::applyDefaults(_prefs, region_map, _fs, oldVersion);
 
-  // Tier after defaults: a migration that rewrites the delay factors must not
-  // leave a node reporting tier 3 while running other delays.
-  if (_prefs.role > 3) {
-    RepeaterRole::apply(_prefs, 3);
-  }
+  LusoDefaults::applyBootDefaults(_prefs);
 
   if (migrated) {
     _cli.savePrefs(_fs);
