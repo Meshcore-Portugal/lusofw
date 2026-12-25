@@ -9,10 +9,13 @@
 
 #include <cstdio>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include <Mesh.h>
 #include <lusofw/SmartAdverts.h>
+#include <helpers/AdvertDataHelpers.h>
+#include <lusofw/AdvertVersion.h>
 
 namespace {
 
@@ -231,6 +234,60 @@ TEST(SmartAdverts, RtcCadenceOnePerCalendarCycle) {
 TEST(SmartAdverts, FloodIntervalZeroDisablesAdverts) {
   SimResult r = Simulate("Off", (const uint8_t*)"\1\2\3\4", false, 0, 0, 3 * kW, 0);
   EXPECT_TRUE(r.send_full_millis.empty());
+}
+
+// lusofw version marker (src/lusofw/AdvertVersion.h) through the real advert encoder and parser.
+TEST(AdvertVersion, TagEncodesVersionAndOfficialBit) {
+  EXPECT_EQ(lusofwAdvertTag("2026.11.1-rc3", false), 0xAC4C);
+  EXPECT_EQ(lusofwAdvertTag("v2026.11.1", true), 0xAC6C);
+  EXPECT_EQ(lusofwAdvertTag("2026.9.3", false), 0xA64C);
+  EXPECT_EQ(lusofwAdvertTag("2028.1.1", false), 0x044C);
+  EXPECT_EQ(lusofwAdvertTag("2026.11.9", false), 0xAF4C);  // patch saturates at 4
+  for (const char* bad : {"", "v1.19.0", "2026.13.1", "2026.11", "2026.11.0", "junk"})
+    EXPECT_EQ(lusofwAdvertTag(bad, true), 0) << bad;
+}
+
+TEST(AdvertVersion, MarkerNeverShortensName) {
+  for (int loc = 0; loc < 2; loc++) {
+    const size_t room = loc ? 23 : 31;
+    for (size_t n = 1; n <= 31; n++) {
+      std::string name(n, 'a');
+      uint8_t d[MAX_ADVERT_DATA_SIZE];
+      AdvertDataBuilder b = loc ? AdvertDataBuilder(ADV_TYPE_REPEATER, name.c_str(), 38.5, -9.25)
+                                : AdvertDataBuilder(ADV_TYPE_REPEATER, name.c_str());
+      uint8_t len = b.encodeTo(d);
+      ASSERT_LE(len, MAX_ADVERT_DATA_SIZE);
+      AdvertDataParser p(d, len);
+      EXPECT_EQ(strlen(p.getName()), n < room ? n : room);
+      EXPECT_EQ(p.getFeat2(), n + 2 <= room ? 0xAC4C : 0) << "loc=" << loc << " n=" << n;
+    }
+  }
+}
+
+TEST(AdvertVersion, LongNameSendsVersionOnSecondThenEverySeventhAdvert) {
+  for (uint32_t i = 0; i < 16; i++) {
+    uint8_t d[MAX_ADVERT_DATA_SIZE];
+    uint8_t len = AdvertDataBuilder(ADV_TYPE_REPEATER, "LI.VFX PSI Bolonha R8/O", 38.5, -9.25).encodeTo(d);
+    len = lusofwVersionAdvert(d, len, 0xAC4C, i);
+    AdvertDataParser p(d, len);
+    ASSERT_TRUE(p.isValid());
+    EXPECT_EQ(p.getType(), ADV_TYPE_REPEATER);
+    EXPECT_EQ(p.getIntLat(), 38500000);
+    EXPECT_EQ(p.getIntLon(), -9250000);
+    const bool marker = i == 1 || i == 8 || i == 15;
+    EXPECT_EQ(p.hasName(), !marker) << i;
+    EXPECT_EQ(p.getFeat2(), marker ? 0xAC4C : 0) << i;
+  }
+}
+
+TEST(AdvertVersion, NameIsKeptWhenMarkerFitsOrVersionIsUnknown) {
+  uint8_t d[MAX_ADVERT_DATA_SIZE];
+  uint8_t len = AdvertDataBuilder(ADV_TYPE_REPEATER, "LI.LSB Alameda R4", 38.5, -9.25).encodeTo(d);
+  EXPECT_EQ(lusofwVersionAdvert(d, len, 0xAC4C, 1), len);
+  EXPECT_STREQ(AdvertDataParser(d, len).getName(), "LI.LSB Alameda R4");
+  len = AdvertDataBuilder(ADV_TYPE_REPEATER, "LI.VFX PSI Bolonha R8/O", 38.5, -9.25).encodeTo(d);
+  EXPECT_EQ(lusofwVersionAdvert(d, len, 0, 1), len);
+  EXPECT_TRUE(AdvertDataParser(d, len).hasName());
 }
 
 int main(int argc, char** argv) {

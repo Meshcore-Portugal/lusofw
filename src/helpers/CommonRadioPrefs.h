@@ -39,6 +39,9 @@ public:
   virtual uint16_t getAgcResetInt() const = 0;
   virtual void setAgcResetInt(uint16_t secs) = 0;
 
+  virtual bool isTempRecalEnabled() const = 0;   // [lusofw]
+  virtual void setTempRecalEnabled(bool en) = 0;
+
   virtual uint8_t getHashMode() const = 0;
   virtual void setHashMode(uint8_t m) = 0;
 

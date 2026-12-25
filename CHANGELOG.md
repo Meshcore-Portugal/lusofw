@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-Based on MeshCore v1.19.0
+Baseado em MeshCore v1.19.0
 main@a2921870ce519bc05db29e1a8aa6d717ba19624c
 
 ### Funcionalidades
@@ -12,7 +12,9 @@ main@a2921870ce519bc05db29e1a8aa6d717ba19624c
 
 - NRF52: A flag de build `LUSOFW_OTA_DIRECT` está activa em todas as placas nRF52. Com um bootloader cuja versão começa por `gdfu-`, `start ota` reinicia directamente para o bootloader em vez de iniciar o serviço BLE DFU. A resposta é `OK: 0x<target_id>`, o identificador que o bootloader anuncia, ou seja, os 32 bits inferiores do endereço BLE. Com qualquer outro bootloader, mantém-se o comportamento anterior.
 
-- REPETIDOR: Adicionada uma ponte sem fios de 2,4 GHz para placas nRF52 (flag de build `WITH_NRF52_WIRELESS_BRIDGE`), portada do PR [meshcore-dev/MeshCore#3514](https://github.com/meshcore-dev/MeshCore/pull/3514). Dois repetidores próximos trocam pacotes pelo rádio interno do nRF52 e podem usar parâmetros LoRa diferentes. Nestes builds, a ponte está ligada por omissão. `set bridge.channel` aceita 1-3 (2482, 2450 e 2424 MHz) e o novo `set bridge.txpower` aceita de -20 a 8 dBm (4 por omissão). A ponte não comunica com pontes ESP-NOW e pára quando se executa `start ota`. Se o OTA não arrancar, a ponte retoma o funcionamento, ao contrário da versão do PR.
+- REPETIDOR: Adicionada uma ponte sem fios de 2,4 GHz para placas nRF52 (flag de build `WITH_NRF52_WIRELESS_BRIDGE`), portada do PR [meshcore-dev/MeshCore#3514](https://github.com/meshcore-dev/MeshCore/pull/3514). Dois repetidores próximos trocam pacotes pelo rádio interno do nRF52 e podem usar parâmetros LoRa diferentes. Nestes builds, a ponte está ligada por omissão. `set bridge.channel` aceita 1-3 (2482, 2450 e 2424 MHz) e o novo `set bridge.txpower` aceita de -20 a 8 dBm (4 por omissão). A ponte não comunica com pontes ESP-NOW e pára quando se executa `start ota`. Se o OTA não arrancar, a ponte retoma o funcionamento. Reinicia-se também quando o cristal de alta frequência (HFXO) pára, o que acontece ao desligar o cabo USB. O port inclui o commit `1b396058` do PR, que retira o endereço do CRC de hardware (anomalia 245 do nRF52840) e altera o formato no ar: as placas com uma versão anterior da ponte têm de ser actualizadas.
+
+- ADVERTS: Com a flag de build `LUSOFW_ADVERT_VERSION` (activa por omissão), os adverts passam a incluir a versão do lusofw em 2 bytes, no campo `feature 2`. Um bit distingue as builds oficiais de todas as outras. O nome do nó nunca é encurtado. Nos repetidores cujo nome não deixa espaço, um em cada sete flood adverts agendados leva a versão e a localização em vez do nome. Os companions ignoram esse advert e mantêm o nome do contacto. As ferramentas com `meshcore.js` 1.11.0 ou anterior têm de ser actualizadas, porque mostram estes bytes no início do nome.
 
 - CLIENTE: Os companions SenseCAP MeshTracker X1, SenseCAP Solar P1, Seeed T1000-E e Wio Tracker L1 passam a incluir GPS. O companion Heltec T1 deixa de o incluir.
 
@@ -23,7 +25,9 @@ main@a2921870ce519bc05db29e1a8aa6d717ba19624c
 - REPETIDOR: Com a mesma flag, adicionado `set flood.max.hash1|hash2|hash3 <n>`, que limita os saltos dos pacotes flood pelo tamanho dos hashes do seu caminho (1, 2 ou 3 bytes), independentemente do tipo. As predefinições são o máximo de saltos que um caminho de 64 bytes comporta (`64`, `32`, `21`), ou seja, sem limite adicional.
 - REPETIDOR: O novo comando `filter.defaults` apaga todas as regras por tipo, desliga o filtro (`packet.filter off`) e repõe o período (60 s) e os limites por tamanho de hash (`64/32/21`), sem reiniciar.
 
-### Correções
+- RÁDIO: Com a flag de build `LUSOFW_TEMP_RECAL` (activa por omissão), o rádio é recalibrado quando a temperatura da placa varia 5 °C. A temperatura é lida de hora a hora e a variação é confirmada 15 s depois. A recalibração nunca interrompe uma emissão nem uma recepção, e o noise floor volta a estabilizar em cerca de 60 s. Aplica-se a placas nRF52 e ESP32 com rádios SX126x, LLCC68 ou LR11x0. O comando `set temp.recal on|off` (`on` por omissão) liga ou desliga a recalibração.
+
+### Correcções
 - RÁDIO: O timeout de canal ocupado deixa de forçar a transmissão ao fim de 4 s. O pacote permanece na fila e o nó volta a verificar o canal após o atraso habitual. O sinalizador de timeout mantém-se; a expiração da fila continua a limitar a espera. Num banco com dois WSL3 a 433.175 MHz, um companion SF9 começou a emitir dentro do pacote SF10 de um gerador em 9/10 ensaios com RSSI e 9/10 com RSSI+CAD antes da alteração, e em 0/10 em ambos depois dela; os tempos de emissão foram medidos com um RTL-SDR.
 - RÁDIO: Com a flag de build `LUSOFW_PACKET_FILTER` (activa por omissão), o nó descarta pacotes recebidos corrompidos. O cabeçalho LoRa tem apenas um checksum de 5 bits. Quando um erro no ar apaga o bit "CRC presente", os rádios SX126x, LR11x0 e LR2021 não verificam o CRC do payload e o RadioLib entrega o pacote como válido. O repetidor reencaminhava-o com um CRC novo e os nós seguintes aceitavam-no. Desde a sincronização com o v1.19.0, essa verificação é feita pelo upstream. A flag descarta os pacotes cifrados cujo texto cifrado não é múltiplo de 16 bytes, o que apanha pacotes já corrompidos antes de chegarem ao nó. Esta verificação corre antes do encaminhamento directo, para que um repetidor não retransmita um pacote em trânsito que nunca chegaria a decifrar, e aplica-se apenas ao payload V1. Num registo de campo, cerca de 6% dos pacotes recebidos tinham bits trocados ou comprimentos inválidos.
 - DUTY CYCLE: Com a flag de build `LUSOFW_DUTY_WINDOW` (activa por omissão), o limite de duty cycle passa a usar uma janela deslizante de 1 h com slots de 1 min, em vez do token bucket. O token bucket permitia até ~2× o limite em qualquer hora e cada envio podia exceder o orçamento. Num T114 com `set dutycycle 10`, o SDR mediu 721 s de emissão numa hora (20%) com o token bucket e 358 s (10%) com a janela. Depois de gastar o limite da hora, o nó fica em silêncio até expirarem os slots mais antigos (até 60 min).
@@ -34,7 +38,7 @@ main@a2921870ce519bc05db29e1a8aa6d717ba19624c
 - CLIENTE: A migração de `int.thresh` de `0` para `auto` corre apenas uma vez (flag `int_thr_mig` nos prefs). Antes corria em cada arranque e um `0` explícito nunca ficava guardado.
 - CLIENTE: Repostos os hashes de caminho de 2 bytes (`path_hash_mode=1`) como predefinição em instalações novas, conforme anunciado na 2026.7.1. A predefinição perdeu-se na reescrita dos prefs do companion. Os companions com prefs guardados mantêm o valor actual.
 - LILYGO T-LORA V2.1-1.6: Removido o botão de utilizador (`PIN_USER_BTN`, GPIO0), inexistente nesta placa. Um GPIO0 flutuante podia ser lido como pressão longa e desligar o repetidor (`Powering Off`) logo após o arranque.
-- CLIENTE: Migração do limiar de interferência RSSI para modo automático (`AUTO`) ao carregar preferências com valor `0` quando `LUSOFW_RADIO_AUTO_THRESH` está ativo.
+- CLIENTE: Migração do limiar de interferência RSSI para modo automático (`AUTO`) ao carregar preferências com valor `0` quando `LUSOFW_RADIO_AUTO_THRESH` está activo.
 
 #### Build e Configuração
 
@@ -44,21 +48,21 @@ main@a2921870ce519bc05db29e1a8aa6d717ba19624c
 - CI: Adicionados os variants `*_repeater_bridge_nrf52` das placas nRF52 que também têm ponte RS232 (RAK4631, Heltec T114 com e sem ecrã, Heltec T096, Xiao nRF52, SenseCAP Solar e ProMicro), e também da RAK3401, aos fluxos de trabalho de pré-lançamento e de lançamento.
 - BUILD: Adicionado o ambiente `heltec_v4_r8_repeater_bridge_espnow` para o repetidor Heltec V4 R8 com ponte ESP-NOW.
 - BUILD: O ambiente `Heltec_v3_repeater_bridge_espnow` volta a compilar. Faltava-lhe a flag `-I src/helpers/ui/server`, necessária desde a sincronização com o MeshCore v1.19.0, e a compilação falhava com `UITask.h: No such file or directory`.
-- DEVCONTAINER: Adicionados GitHub CLI e extensão C/C++; atualizadas a configuração e as extensões do Claude Code.
+- DEVCONTAINER: Adicionados GitHub CLI e extensão C/C++; actualizadas a configuração e as extensões do Claude Code.
 
 ## [v2026.9.2] - 26/09/2026
 
-Based on MeshCore v1.17.1
+Baseado em MeshCore v1.17.1
 main@d92964352441e53b93e8667b802e04f6e072b39e
 
 #### Build e Configuração
 
-- BUILD: Desativado o modo stealth (`LUSOFW_STEALTH_MODE`), que tinha ficado ativo por engano na versão anterior.
+- BUILD: Desactivado o modo stealth (`LUSOFW_STEALTH_MODE`), que tinha ficado activo por engano na versão anterior.
 - CI: Adicionado o variant `heltec_v4_repeater_bridge_rs232` aos fluxos de trabalho de pré-lançamento e de lançamento.
 
 ## [v2026.9.1] - 23/09/2026
 
-Based on MeshCore v1.17.1
+Baseado em MeshCore v1.17.1
 main@d92964352441e53b93e8667b802e04f6e072b39e
 
 ### Funcionalidades
@@ -66,18 +70,18 @@ main@d92964352441e53b93e8667b802e04f6e072b39e
 - REPETIDOR: Atribuição automática de regiões geográficas a partir das coordenadas guardadas nas preferências do nó.
 - REPETIDOR: O ecrã de arranque e de encerramento do Heltec T114 passa a apresentar o logótipo colorido RGB565 de Portugal, igualando o comportamento do companion radio.
 - RÁDIO: Novo modo automático para o limiar de interferência (`set int.thresh 255`, `get int.thresh` responde `auto`), guardado pela flag de build `LUSOFW_RADIO_AUTO_THRESH`.
-- CLIENTE: O limiar de interferência RSSI (listen-before-talk) passa a ser aplicado no companion radio; até agora estava fixo em 0 (desligado). A preferência `int_thr` é agora persistida nos prefs e, com a flag `LUSOFW_RADIO_AUTO_THRESH`, instalações novas e atualizações sem valor guardado ficam em modo automático (`255`, limiar derivado do SF em vigor); um `0` explicitamente guardado mantém a função desativada.
-- REPETIDOR: Adicionada proteção de adverts (`LUSOFW_ADVERT_PROTECT`): o advert de cada repetidor remoto é repetido no máximo uma vez a cada 12 horas (por chave pública); os adverts duplicados continuam a ser processados localmente, mas já não são retransmitidos. Motivado por firmware muito antigo que entra frequentemente em boot loop e gera advert storms durante horas.
+- CLIENTE: O limiar de interferência RSSI (listen-before-talk) passa a ser aplicado no companion radio; até agora estava fixo em 0 (desligado). A preferência `int_thr` é agora persistida nos prefs e, com a flag `LUSOFW_RADIO_AUTO_THRESH`, instalações novas e actualizações sem valor guardado ficam em modo automático (`255`, limiar derivado do SF em vigor); um `0` explicitamente guardado mantém a função desactivada.
+- REPETIDOR: Adicionada protecção de adverts (`LUSOFW_ADVERT_PROTECT`): o advert de cada repetidor remoto é repetido no máximo uma vez a cada 12 horas (por chave pública); os adverts duplicados continuam a ser processados localmente, mas já não são retransmitidos. Motivado por firmware muito antigo que entra frequentemente em boot loop e gera advert storms durante horas.
 - REPETIDOR: A atribuição automática de regiões em Portugal cria `#pt-433` para 433 MHz e `#pt-868` para 868 MHz, como filhas de `#pt`.
-- REPETIDOR: Adicionado perfil de tier persistente com `set tier <0-3>` e `get tier`. Cada nível aplica os valores de `rxdelay`, `txdelay` e `direct.txdelay` adequados a infraestrutura, cobertura regional, cobertura local ou uso pessoal/interior; instalações novas e migrações usam o nível 3. O comando `get role` do upstream volta a reportar a função do firmware (p. ex. `repeater`).
-- REPETIDOR: A deteção de loops (`loop.detect`) passa a utilizar sensibilidade moderada (`LOOP_DETECT_MODERATE`) por predefinição, em vez de mínima.
+- REPETIDOR: Adicionado perfil de tier persistente com `set tier <0-3>` e `get tier`. Cada nível aplica os valores de `rxdelay`, `txdelay` e `direct.txdelay` adequados a infra-estrutura, cobertura regional, cobertura local ou uso pessoal/interior; instalações novas e migrações usam o nível 3. O comando `get role` do upstream volta a reportar a função do firmware (p. ex. `repeater`).
+- REPETIDOR: A detecção de loops (`loop.detect`) passa a utilizar sensibilidade moderada (`LOOP_DETECT_MODERATE`) por predefinição, em vez de mínima.
 
 ### Segurança
 
-- REPETIDOR: A sincronização de hora por rede aceita agora correções do relógio em qualquer direção (incluindo para trás).
+- REPETIDOR: A sincronização de hora por rede aceita agora correcções do relógio em qualquer direcção (incluindo para trás).
 - REPETIDOR: Adicionado limite de sanidade contra saltos impossíveis para a frente (timekeeper com bug ou comprometido).
 
-### Correções
+### Correcções
 
 - RÁDIO: O noise floor passa a ser a mediana das últimas 30 janelas de 2 s. Com a média da última janela, um sinal interferente contínuo subia o floor e a verificação de canal deixava de o ver ao fim de 2 s. `int.thresh auto` passa a ser um limiar fixo de 6 dB acima do floor em vez da tabela por SF (8 a 16 dB); a variação do floor não depende do SF. `set int.thresh auto` é aceite na CLI. Num T114 a 433.175 MHz com uma portadora a +7 dB sobre o floor, a versão anterior adiou 0 de 12 emissões; esta adiou 5 de 6.
 
@@ -85,17 +89,17 @@ main@d92964352441e53b93e8667b802e04f6e072b39e
 
 - RÁDIO: O cálculo do noise floor ignora as amostras RSSI de `-127` dBm. O SX1262 devolve `-127` durante alguns ms depois de `startReceive()` ou de uma emissão, antes de ter uma medição real; o upstream incluía esse valor na média e baixava o floor até 1 dB na janela seguinte.
 
-- CLIENTE: A página inicial do GPS agora fica oculta no carrossel quando nenhum GPS é detectado na porta série no arranque, em vez de aparecer sempre quando `ENV_INCLUDE_GPS` está ativado.
+- CLIENTE: A página inicial do GPS agora fica oculta no carrossel quando nenhum GPS é detectado na porta série no arranque, em vez de aparecer sempre quando `ENV_INCLUDE_GPS` está activado.
 - REPETIDOR: Corrigido o envio de flood adverts: agora respeita o `default_scope` e o modo de hash de caminho (`path_hash_mode` nas preferências).
 - REPETIDOR: Removida a redução probabilística de flood adverts.
 - REPETIDOR: Corrigido um *buffer overflow* no acumulador de comandos série.
 - NRF52: Limpo o registo de retenção GPREGRET (0) no arranque e antes do SYSTEMOFF, evitando que um valor mágico de DFU residual faça o dispositivo arrancar no modo bootloader.
 - RÁDIO: Em placas com amplificador de potência externo (LilyGo T-Beam 1W), a derivação regulamentar da UE passa a subtrair o ganho documentado do PA do limite de potência conduzida de cada sub-banda (`LUSOFW_TX_PA_GAIN`); a potência entregue no conector da antena deixa de exceder o limite da banda em cerca de 10 dB.
-- REPETIDOR: Os limitadores de cadência (pedidos anónimos e descoberta de vizinhos) reancoram a janela quando o relógio dá um salto para trás (correção do timekeeper), em vez de negarem as respostas durante todo o delta da correção.
+- REPETIDOR: Os limitadores de cadência (pedidos anónimos e descoberta de vizinhos) reancoram a janela quando o relógio dá um salto para trás (correcção do timekeeper), em vez de negarem as respostas durante todo o delta da correcção.
 - REPETIDOR: O tempo limite do `tempradio` satura em 35 791 minutos (o máximo representável no temporizador interno), em vez de sofrer overflow aritmético e colapsar a janela para cerca de 2 segundos.
 - REPETIDOR: Um ficheiro `/regions2` existente mas ilegível ou truncado (por exemplo, por perda de alimentação durante a gravação) passa a ser reportado no arranque, em vez de carregar silenciosamente um mapa parcial; a ausência do ficheiro (instalação nova) mantém-se silenciosa.
-- RÁDIO: A preferência `int.thresh` deixa de ser reposta em cada mudança de versão do firmware: um limiar configurado pelo utilizador é preservado entre atualizações. A migração única anterior a 2026.9.1, que instala o modo automático (255) quando não havia valor guardado, mantém-se.
-- REPETIDOR: Os atrasos de transmissão e receção (`rxdelay`, `txdelay` e `direct.txdelay`) deixam de ser repostos em cada mudança de versão do firmware, preservando o perfil de tier (`tier`) configurado ou eventuais ajustes manuais.
+- RÁDIO: A preferência `int.thresh` deixa de ser reposta em cada mudança de versão do firmware: um limiar configurado pelo utilizador é preservado entre actualizações. A migração única anterior a 2026.9.1, que instala o modo automático (255) quando não havia valor guardado, mantém-se.
+- REPETIDOR: Os atrasos de transmissão e recepção (`rxdelay`, `txdelay` e `direct.txdelay`) deixam de ser repostos em cada mudança de versão do firmware, preservando o perfil de tier (`tier`) configurado ou eventuais ajustes manuais.
 
 #### Melhorias
 
@@ -114,7 +118,7 @@ main@d92964352441e53b93e8667b802e04f6e072b39e
 
 - BUILD: Adicionadas as flags `LUSOFW_LIPO_CURVE` e `LUSOFW_BOOT_LOGO_PT`, que permitem reverter a curva de bateria LiPo e o logótipo de arranque para o comportamento upstream sem editar código.
 - BUILD: Convertidos os blocos mortos `#if 0` das UIs (ui-new/ui-orig) em guards nomeados e removido código de referência duplicado.
-- BUILD: `examples/simple_room_server/MyMesh.cpp` revertido para o conteúdo upstream: novas instalações de room server passam a utilizar o intervalo de flood advert predefinido do MeshCore (47 h); as instalações existentes não são afetadas.
+- BUILD: `examples/simple_room_server/MyMesh.cpp` revertido para o conteúdo upstream: novas instalações de room server passam a utilizar o intervalo de flood advert predefinido do MeshCore (47 h); as instalações existentes não são afectadas.
 - BUILD: Removidas divergências cosméticas face ao conteúdo upstream e normalizados os fins-de-linha CRLF nos variants `minewsemi_me25ls01` e `wio_wm1110`, reduzindo conflitos em futuras sincronizações.
 - BUILD: Adicionada a variável `DISABLE_DEBUG` ao processo de build.
 - BUILD: Reorganizadas as build flags no platformio.ini.
@@ -126,190 +130,190 @@ main@d92964352441e53b93e8667b802e04f6e072b39e
 
 ## [v2026.7.1] - 01/07/2026
 
-Based on MeshCore v1.16.0
+Baseado em MeshCore v1.16.0
 main@e8d3c53ba1ea863937081cd0caad759b832f3028
 
-### Features
+### Funcionalidades
 
-- Added SHTC3 temperature/humidity sensor support (fixed I²C address 0x70) to the environment-sensor manager.
-- Added smart adverts: deterministic, collision-resistant flood-advert scheduling over a rolling 23h window, with each node's slot derived from its name and public key plus per-cycle jitter.
-- Disabled the per-hop probabilistic forwarding filter (`P(h)=0.308^(hops-1)`) that randomly dropped flood adverts as they propagated.
-- Implemented hardware Channel Activity Detection (CAD) listen-before-talk before each transmit, enabled by default (Cherry-picked upstream PR #1727).
-- Loop detection is now enabled by default at `LOOP_DETECT_MINIMAL` sensitivity (previously off).
-- Outbound packets are now expired and dropped once they exceed the maximum queue age (`MAX_PACKET_QUEUE_AGE_MS`).
-- Reverted the default airtime (duty-cycle) factor to 1.0, i.e. a 50% duty cycle, rolling back the prior setting that caused internationalization-related issues.
-- The repeater home screen now surfaces battery charge as an intuitive percentage, so remaining power can be read at a glance.
-- The repeater path-hash mode now defaults to 2 bytes (`path_hash_mode=1`), up from 1 byte.
+- Adicionado suporte para o sensor de temperatura/humidade SHTC3 (endereço I²C fixo 0x70) no gestor de sensores de ambiente.
+- Adicionados smart adverts: agendamento determinístico e resistente a colisões dos flood adverts numa janela deslizante de 23h, em que o slot de cada nó é derivado do nome e da chave pública, com jitter em cada ciclo.
+- Desactivado o filtro probabilístico de reencaminhamento por salto (`P(h)=0.308^(hops-1)`), que descartava aleatoriamente flood adverts à medida que se propagavam.
+- Implementado o listen-before-talk por hardware com Channel Activity Detection (CAD) antes de cada emissão, activo por omissão (cherry-pick do PR #1727 do upstream).
+- A detecção de loops passa a estar activa por omissão, com a sensibilidade `LOOP_DETECT_MINIMAL` (antes estava desligada).
+- Os pacotes de saída passam a expirar e a ser descartados quando excedem a idade máxima na fila (`MAX_PACKET_QUEUE_AGE_MS`).
+- Reposto em 1.0 o factor de airtime (duty cycle) por omissão, ou seja, um duty cycle de 50%, revertendo a definição anterior, que causava problemas relacionados com a internacionalização.
+- O ecrã inicial do repetidor passa a apresentar a carga da bateria em percentagem, para que a energia restante possa ser lida de relance.
+- O modo de hash de caminho do repetidor passa a ser de 2 bytes por omissão (`path_hash_mode=1`), em vez de 1 byte.
 
-### Client
+### Cliente
 
-- Implemented hardware Channel Activity Detection (CAD) listen-before-talk before each transmit, enabled by default (Cherry-picked upstream PR #1727).
-- Rendered the T114 boot logo as a true-color RGB image at its native panel resolution (192×54).
-- Shrunk the T114 battery indicator icon to 16×8 logical pixels.
-- Switched the T114 ST7789 font to DejaVu Sans UI.
-- The client path-hash mode now defaults to 2 bytes (`path_hash_mode=1`), up from 1 byte.
+- Implementado o listen-before-talk por hardware com Channel Activity Detection (CAD) antes de cada emissão, activo por omissão (cherry-pick do PR #1727 do upstream).
+- O logótipo de arranque do T114 passa a ser desenhado como imagem RGB true-color na resolução nativa do painel (192×54).
+- Reduzido o ícone do indicador de bateria do T114 para 16×8 píxeis lógicos.
+- A fonte do ST7789 no T114 passa a ser a DejaVu Sans UI.
+- O modo de hash de caminho do cliente passa a ser de 2 bytes por omissão (`path_hash_mode=1`), em vez de 1 byte.
 
-### Security
+### Segurança
 
-- Fixed network time replay vulnerability; reject time-source timestamps not newer than the last accepted one.
-- Enforce initial sync (forward-only) vs maintenance sync (±60s), replacing the symmetric ±30s logic that allowed backward clock moves.
+- Corrigida uma vulnerabilidade de replay na hora de rede; são rejeitados os timestamps da fonte de tempo que não sejam mais recentes do que o último aceite.
+- Passa a distinguir-se a sincronização inicial (apenas para a frente) da sincronização de manutenção (±60s), em substituição da lógica simétrica de ±30s, que permitia recuar o relógio.
 
-### Improvements
+### Melhorias
 
-- Updated MeshCore website links and logo placement across the UI and splash screens.
+- Actualizadas as ligações para o site do MeshCore e a colocação do logótipo na interface e nos ecrãs de arranque.
 
-### KTLO
+### Manutenção
 
-- Added `--upload ` argument to `build.sh` to compile and upload firmware in a single command.
-- Increased the GitHub Actions parallel job limit and updated the PlatformIO dependencies.
-- Removed the `ENABLE_CONSENSUS_TIME_SYNC` feature from the codebase.
+- Adicionado o argumento `--upload ` ao `build.sh`, para compilar e carregar o firmware num único comando.
+- Aumentado o limite de jobs paralelos do GitHub Actions e actualizadas as dependências do PlatformIO.
+- Removida do código a funcionalidade `ENABLE_CONSENSUS_TIME_SYNC`.
 
 ## [v2026.5.2] - 25/05/2026
 
-Based on MeshCore v1.15.0
+Baseado em MeshCore v1.15.0
 main@ecd0cfc1c133aad93e65257f002151591f6bcfd9
 
-### Features
+### Funcionalidades
 
-- Add support for the Seeed P1 Pro bridge type
-- Restrict the “01” advert reduction to repeaters only
+- Adicionado suporte para o tipo de ponte do Seeed P1 Pro
+- A redução de adverts “01” fica restrita aos repetidores
 
 ## [v2026.5.1] - 22/05/2026
 
-Based on MeshCore v1.15.0
+Baseado em MeshCore v1.15.0
 main@ecd0cfc1c133aad93e65257f002151591f6bcfd9
 
-### Features
+### Funcionalidades
 
-- Update versioning scheme to year.month.release format (e.g. 2026.5.1)
-- Include Lora longer preamble #1954 to improve 868MHz performance in Portugal
-- Reduce advert rate from 3 to 1 within the permitted broadcast window
-- Prevent advert from mobile repeaters identified with (01)
+- Actualizado o esquema de versões para o formato ano.mês.release (por exemplo, 2026.5.1)
+- Incluído o preâmbulo LoRa mais longo #1954, para melhorar o desempenho a 868MHz em Portugal
+- Reduzida a taxa de adverts de 3 para 1 dentro da janela de difusão permitida
+- Impedidos os adverts de repetidores móveis identificados com (01)
 
 ## [v0.0.7] - 01/04/2026
 
-Based on MeshCore v1.14.1
+Baseado em MeshCore v1.14.1
 main@467959cc3bfc884e5f3425caac89453a450151b6
 
-### Features
+### Funcionalidades
 
-- Increase default airtime factor to 9.0 (targets ~10% duty cycle)
-- Set default `flood_advert_interval` to 24 hours (instead of disabled)
-- Only schedule flood advert timers when `flood_advert_interval` is greater than 0
-- Add version-aware defaults migration with persisted firmware version tracking
-- Apply only defaults newer than the stored version during migration
-- `radio.lna` renamed to `radio.rxgain`, use with `get` and `set`
-- Add rs232 support for Xiao NRF52 (serial1, rx(7), tx(6))
+- Aumentado o factor de airtime por omissão para 9.0 (visa um duty cycle de ~10%)
+- Definido `flood_advert_interval` por omissão em 24 horas (em vez de desactivado)
+- Os temporizadores de flood advert são agendados apenas quando `flood_advert_interval` é superior a 0
+- Adicionada a migração de predefinições sensível à versão, com registo persistente da versão do firmware
+- Durante a migração, são aplicadas apenas as predefinições mais recentes do que a versão guardada
+- `radio.lna` passa a chamar-se `radio.rxgain`, a usar com `get` e `set`
+- Adicionado suporte rs232 para o Xiao NRF52 (serial1, rx(7), tx(6))
 
 ## [v0.0.6] - 06/03/2026
 
-Based on MeshCore v1.14.0
+Baseado em MeshCore v1.14.0
 dev@3fe2dd7f48733fe77da7549cd24ef28bf07e1e5a
 
-### Features
+### Funcionalidades
 
-- Disable advert interval by default (was 2 minutes)
-- Disable flood advert interval by default (was 12 hours)
-- Enable listen before talk with interference threshold of 14
-- Refactor buildAdvertData to use prefs when no GPS support is enabled
-- Set default loop detection preference to minimal sensitivity
-- Add 0x01 to reserved identity hash prefixes
+- Desactivado por omissão o intervalo de advert (era de 2 minutos)
+- Desactivado por omissão o intervalo de flood advert (era de 12 horas)
+- Activado o listen before talk com um limiar de interferência de 14
+- Refactorizado `buildAdvertData` para usar as preferências quando o suporte de GPS não está activado
+- Definida a preferência de detecção de loops por omissão com sensibilidade mínima
+- Adicionado 0x01 aos prefixos de hash de identidade reservados
 
 ------
 
 ## [v0.0.5] - 04/03/2026
 
-Based on upstream MeshCore dev@3e5522fcded70751c5a06ad1183b3eb1821397fd.
+Baseado no upstream MeshCore dev@3e5522fcded70751c5a06ad1183b3eb1821397fd.
 
-### Features
+### Funcionalidades
 
-- Added master time synchronization feature using a network time master to sync radio clocks
-- Consensus time sync is now optional and disabled by default (replaced by master time sync)
-- Master time sync only accepts timestamps from a specific trusted identity
-- Master time sync applies to packets with path length < 8 and timestamps after 2026
-- Improved time consensus algorithm with trimmed mean approach for better outlier rejection
-- Time sync now distinguishes initial sync (unlimited forward) vs maintenance sync (±60s limit)
-- Extended time sync sample collection to accept adverts up to 8 hops (was 4)
-- Flood advert filter now applies to all non-CHAT and non-NONE advert types (was REPEATER only)
-- Increased time sync sample buffer from 8 to 16 samples
-- Improved debug logging with human-readable DateTime formatting
+- Adicionada a sincronização de hora com um mestre, que usa um timekeeper de rede para sincronizar os relógios dos rádios
+- A sincronização de hora por consenso passa a ser opcional e está desactivada por omissão (substituída pela sincronização com o timekeeper)
+- A sincronização com o timekeeper aceita apenas timestamps de uma identidade de confiança específica
+- A sincronização com o timekeeper aplica-se a pacotes com comprimento de caminho < 8 e timestamps posteriores a 2026
+- Melhorado o algoritmo de consenso de tempo com uma abordagem de média aparada, para rejeitar melhor os valores atípicos
+- A sincronização de hora passa a distinguir a sincronização inicial (para a frente, sem limite) da sincronização de manutenção (limite de ±60s)
+- Alargada a recolha de amostras de sincronização de hora para aceitar adverts até 8 saltos (eram 4)
+- O filtro de flood adverts passa a aplicar-se a todos os tipos de advert que não sejam CHAT nem NONE (antes apenas REPEATER)
+- Aumentado o buffer de amostras de sincronização de hora de 8 para 16 amostras
+- Melhorados os logs de debug, com formatação DateTime legível
 
-### Build Configuration
+### Build e Configuração
 
-- Added `ENABLE_MASTER_TIME_SYNC` build flag (enabled by default)
-- Disabled `ENABLE_CONSENSUS_TIME_SYNC` by default (can be re-enabled if needed)
+- Adicionada a flag de build `ENABLE_MASTER_TIME_SYNC` (activa por omissão)
+- Desactivado `ENABLE_CONSENSUS_TIME_SYNC` por omissão (pode ser reactivado se necessário)
 
 ### Devcontainer
 
-- Added Bun feature for development environment
-- Changed USB mount from volume to device passthrough
-- Added opencode CLI installation
+- Adicionada a feature Bun ao ambiente de desenvolvimento
+- Alterada a montagem USB de volume para device passthrough
+- Adicionada a instalação da opencode CLI
 
 ------
 
 ## [v0.0.4] - 22/02/2026
 
-Based on upstream MeshCore dev@bbc5f0c11a1fbf613cac4f10525cfe60699c7373.
+Baseado no upstream MeshCore dev@bbc5f0c11a1fbf613cac4f10525cfe60699c7373.
 
-### Features
+### Funcionalidades
 
-- Further logic improvement of the repeater flood adverts limiter,
+- Nova melhoria da lógica do limitador de flood adverts do repetidor,
 
 ------
 
 ## [v0.0.3] - 21/02/2026
 
-Based on upstream MeshCore dev@bbc5f0c11a1fbf613cac4f10525cfe60699c7373.
+Baseado no upstream MeshCore dev@bbc5f0c11a1fbf613cac4f10525cfe60699c7373.
 
-### Features
+### Funcionalidades
 
-- Fix errors with the repeater flood adverts limiter,
+- Corrigidos erros no limitador de flood adverts do repetidor,
 
 ------
 
 ## [v0.0.2] - 19/02/2026
 
-Based on upstream MeshCore dev@bbc5f0c11a1fbf613cac4f10525cfe60699c7373.
+Baseado no upstream MeshCore dev@bbc5f0c11a1fbf613cac4f10525cfe60699c7373.
 
-### Features
+### Funcionalidades
 
-- Enable AHTx0 sensors
-- Heltec v4 build error fix
-- Consensus time sync over the network based on advert data
-- Limit repeater flood advert packet forwarding using a probabilistic reduction
-- Limit repeater flood adverts to the maintenance window between 02:00 to 06:00
+- Activados os sensores AHTx0
+- Corrigido um erro de compilação do Heltec v4
+- Sincronização de hora por consenso na rede, com base nos dados dos adverts
+- Limitado o reencaminhamento de pacotes flood advert pelo repetidor através de uma redução probabilística
+- Limitados os flood adverts do repetidor à janela de manutenção entre as 02:00 e as 06:00
 
-### CLI commands
+### Comandos CLI
 
 - `get flood.advert.base`
-- `set flood.advert.base <0-1>`: defaults to 0.308f
+- `set flood.advert.base <0-1>`: por omissão 0.308f
 
 ------
 
 ## [v0.0.1] - 13/02/2026
 
-Based on upstream MeshCore dev@3f33455b4d96426b2f8b462b48ff1d4e31de1bf8.
+Baseado no upstream MeshCore dev@3f33455b4d96426b2f8b462b48ff1d4e31de1bf8.
 
-### Features
+### Funcionalidades
 
-- Change default configuration to use 433 MHz frequency band
-- Configure bridge mode to be disabled by default
-- Disable advertising functionality during system initialization
-- Disable all sensor features and interfaces except BME280, BMP280 and INA3221
-- Enable CLI boosted gain settings for SX126X radio modules (LNA)
-- Enforce duty cycle limits using token bucket algorithm
-- Implement hardware support for T114 sensor modules
-- Neighbours older than 48h will be automatically removed.
-- The #portugal region is added and set as flood by default.
+- Alterada a configuração por omissão para usar a banda de frequência dos 433 MHz
+- Configurado o modo de ponte desactivado por omissão
+- Desactivada a funcionalidade de advertising durante a inicialização do sistema
+- Desactivadas todas as funcionalidades e interfaces de sensores, excepto BME280, BMP280 e INA3221
+- Activadas na CLI as definições de boosted gain para módulos de rádio SX126X (LNA)
+- Aplicados os limites de duty cycle com o algoritmo token bucket
+- Implementado o suporte de hardware para os módulos de sensores do T114
+- Os vizinhos com mais de 48h passam a ser removidos automaticamente.
+- A região #portugal é adicionada e definida como flood por omissão.
 
-### CLI commands
+### Comandos CLI
 
-- `get radio.lna`: Gets the SX126X boosted gain status on/off
-- `set radio.lna <on|off>`: Sets the SX126X boosted gain status on/off
+- `get radio.lna`: Obtém o estado do boosted gain do SX126X (on/off)
+- `set radio.lna <on|off>`: Define o estado do boosted gain do SX126X (on/off)
 
-### Notes
+### Notas
 
-The T114 platform now features I2C sensor compatibility with the following pin configuration:
+A plataforma T114 passa a ser compatível com sensores I2C, com a seguinte configuração de pinos:
  1. VCC (3v3)
  2. GND
  3. GPIO8 (SCL)

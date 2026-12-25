@@ -188,6 +188,7 @@ jobs:
       - name: Build Firmware
         env:
           DISABLE_DEBUG: 1
+          PLATFORMIO_BUILD_FLAGS: -D LUSOFW_OFFICIAL_BUILD=1
           FIRMWARE_VERSION: ${{ env.FIRMWARE_VERSION }}
         run: /usr/bin/env bash build.sh build-firmware ${{ matrix.firmware }}
 

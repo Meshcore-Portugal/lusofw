@@ -89,6 +89,7 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   uint32_t last_millis;
   uint64_t uptime_millis;
   unsigned long next_local_advert, next_flood_advert;
+  uint32_t flood_advert_no = 0;   // scheduled flood adverts since boot
   bool _logging;
   NodePrefs _prefs;
   ClientACL  acl;
@@ -138,7 +139,7 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   uint8_t handleAnonClockReq(const mesh::Identity& sender, uint32_t sender_timestamp, const uint8_t* data);
   int handleRequest(ClientInfo* sender, uint32_t sender_timestamp, uint8_t* payload, size_t payload_len);
   int handleRequest(ClientInfo *sender, uint32_t sender_timestamp, uint8_t req_type, uint8_t *payload, size_t payload_len);
-  mesh::Packet* createSelfAdvert();
+  mesh::Packet* createSelfAdvert(bool scheduled_flood = false);
 
   File openAppend(const char* fname);
   bool isLooped(const mesh::Packet* packet, const uint8_t max_counters[]);
@@ -168,6 +169,9 @@ protected:
     return _prefs.interference_threshold;
   }
 #endif
+  bool getTempRecalEnabled() const override {
+    return _prefs.temp_recal;
+  }
   bool getCADEnabled() const override {
     return _prefs.cad_enabled;
   }

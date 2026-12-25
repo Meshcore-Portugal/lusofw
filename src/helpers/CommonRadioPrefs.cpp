@@ -201,6 +201,22 @@ bool CommonRadioPrefs::handleCommand(const char* command, uint32_t sender_timest
     return true;
   }
 
+#if defined(LUSOFW_TEMP_RECAL)
+  if (strcmp(command, "get temp.recal") == 0) {
+    sprintf(reply, "> %s", isTempRecalEnabled() ? "on" : "off");
+    return true;
+  }
+  if (memcmp(command, "set temp.recal ", 15) == 0) {
+    if (strcmp(&command[15], "on") == 0 || strcmp(&command[15], "off") == 0) {
+      setTempRecalEnabled(command[16] == 'n');
+      strcpy(reply, "OK");
+    } else {
+      strcpy(reply, "Error, must be on or off");
+    }
+    return true;
+  }
+#endif
+
   if (strcmp(command, "get path.hash.mode") == 0) {
     sprintf(reply, "> %d", (uint32_t)getHashMode());
     return true;

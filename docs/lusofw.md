@@ -97,6 +97,31 @@ Build flag: `LUSOFW_ADVERT_PROTECT`. Code: `src/lusofw/AdvertProtection.cpp`.
 
 A repeater relays the flood advert of each remote repeater at most once every 12 hours, keyed on public key. Duplicates are still processed locally (contacts, neighbours, time) but not retransmitted. This stops old firmware stuck in a boot loop from flooding the mesh with adverts for hours. The table lives in RAM and resets on reboot.
 
+## Version in adverts
+
+Build flag: `LUSOFW_ADVERT_VERSION`. Code: `src/lusofw/AdvertVersion.h`.
+
+Every node adds a 2-byte marker to its own adverts, in the `feature 2` field (flag `0x40`) that upstream reserves for future use. If upstream gives that field a meaning, turn this flag off.
+
+| Byte on air | Content |
+|---|---|
+| First | `0x4C` for lusofw, `0x6C` for an official lusofw build. Only `main-release.yaml` sets `LUSOFW_OFFICIAL_BUILD`, so release candidates and local builds send `0x4C` |
+| Second | Year mod 4 in bits 7-6, month in bits 5-2, patch minus 1 in bits 1-0. Patch 4 means 4 or later |
+
+`2026.11.1` is `6C AC` in an official build and `4C AC` in any other. The release candidate number is not sent, and 2030 decodes as 2026. Anyone can set the official bit in their own build, so treat it as information, not proof.
+
+```js
+// feat2 as returned by meshcore.js 1.12.0 or later
+const b = feat2 >> 8;
+const isLusofw = feat2 !== null && (feat2 & 0xdf) === 0x4c;
+const official = (feat2 & 0x20) !== 0;
+const version = `${2026 + (((b >> 6) + 2) & 3)}.${(b >> 2) & 15}.${(b & 3) + 1}`;
+```
+
+meshcore.js 1.11.0 and older do not know the field and show the two bytes at the start of the name.
+
+The marker is left out when the name needs the space. That happens above 21 bytes with a location and above 29 without one. A repeater with such a name sends its version without the name instead: the second scheduled flood advert after boot, and every seventh after that, carries type, location and marker only. It replaces the normal advert in that slot, so there is no extra airtime. Companions ignore adverts without a name, so contacts keep the name but miss that one update. Room servers, sensors and companions with long names send no version.
+
 ## Mobile repeater filter
 
 Build flag: none.
@@ -134,6 +159,19 @@ The threshold is measured against a noise floor the radio keeps from RSSI sample
 - The floor is the median of the last 30 window means (one window every 2 s, 60 s total). Upstream uses the latest window mean, so a steady interferer raises the floor and after one window the check no longer sees it. With the median a carrier has to stay on for over 30 s before it moves the floor. The first window after boot or an AGC reset seeds the floor and does not enter the ring, so the AGC settle period does not pin the median low.
 
 Bench result with a T114 repeater at 433.175 MHz and a CW interferer in 3 s bursts, `int.thresh auto`: upstream's floor and the SF table deferred 0 of 12 transmissions at +4 to +10 dB over the floor. The median floor with 6 dB deferred 3 of 3 at +9 to +10 dB and 5 of 6 at +7 dB, with the transmission following the end of the burst, and still 0 of 6 at +4 to +6 dB.
+
+## Temperature recalibration
+
+Build flag: `LUSOFW_TEMP_RECAL` (on by default). Code: `src/lusofw/TempRecal.h`.
+
+`set temp.recal off` turns it off at runtime and `get temp.recal` shows the state. The default is `on`.
+
+Upstream calibrates the radio at boot, on a frequency change and on the `agc.reset.interval` timer, which is off by default. A node outdoors can then run for months on a calibration made at a different temperature.
+
+lusofw reads the MCU temperature once an hour. When it is 5 °C or more away from the value at the last recalibration, a second reading 15 s later confirms it and the radio gets the same reset as `agc.reset.interval`. The reset does a full calibration, image rejection included. It never runs during a transmission or a reception. The reset also restarts the noise floor, which takes up to 60 s to settle again. The idea and the thresholds come from [ZephCore](https://github.com/liquidraver/ZephCore).
+
+- Applies to SX126x, LLCC68 and LR11x0 radios. SX1276 and LR2021 are excluded because their reset does not calibrate.
+- Needs an MCU temperature reading, which only nRF52 and ESP32 boards provide. Others keep the upstream behaviour.
 
 ## Loop detection
 
@@ -189,7 +227,11 @@ The `*_repeater_bridge_nrf52` builds link nearby repeaters through the nRF52's o
 
 The bridge is on by default. Both ends need the same `bridge.channel` and `bridge.secret`. Every lusofw build has the same default secret, so set your own to keep other bridges in range out of your link. `bridge.txpower` sets the 2.4 GHz power. See [CLI commands](cli_commands.md) for the ranges. The bridge does not acknowledge or resend frames, so a collision or a single wrong bit loses the packet.
 
-BLE and the bridge share one radio. `start ota` stops the bridge first. If OTA does not start, lusofw starts the bridge again. The upstream PR leaves it off.
+BLE and the bridge share one radio. `start ota` stops the bridge first. If OTA does not start, the bridge starts again.
+
+Unplugging USB stops the crystal clock the radio needs. The bridge checks the clock and restarts itself when that happens.
+
+The port follows the PR up to commit `1b396058`, which changed the on-air format. Boards built from an older version of the PR cannot talk to this one, so flash both ends.
 
 Builds exist for RAK4631, RAK3401, Heltec T114, Heltec T096, Xiao nRF52, SenseCAP Solar, ProMicro and Wio Tracker L1. Releases do not include the Wio Tracker L1 bridge build, so compile that one yourself.
 

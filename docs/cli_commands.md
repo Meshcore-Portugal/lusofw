@@ -708,6 +708,20 @@ Refer to the node's manual for the correct settings to use.
 
 ---
 
+#### Enable or disable temperature recalibration
+**Usage:**
+- `get temp.recal`
+- `set temp.recal <on|off>`
+
+**Description:** When enabled, the radio recalibrates after the MCU temperature has moved 5 °C. It has no effect on boards without an MCU temperature reading or with an SX1276 or LR2021 radio. Needs the `LUSOFW_TEMP_RECAL` build flag.
+
+**Parameters:**
+- `on|off`: Enable or disable temperature recalibration
+
+**Default:** `on`
+
+---
+
 #### Enable or disable Multi-Acks support
 **Usage:**
 - `get multi.acks`
