@@ -107,10 +107,8 @@ void SenseCapSolarBoard::whiteLedHeartbeatOff() {
 }
 
 // 100 ms pulse every 5000 ms, non-blocking millis() with wrap-safe unsigned
-// arithmetic. Called from loop(); frozen while the OTA steady-on owns the LED.
+// arithmetic. Called from loop().
 void SenseCapSolarBoard::updateWhiteStatusLed() {
-  if (white_led_ota_active_) return;
-
   const uint32_t now = millis();
   const uint32_t elapsed = (uint32_t)(now - white_led_last_pulse_at_);
   if (white_led_pulse_active_ && elapsed >= 100U) {
@@ -127,20 +125,5 @@ void SenseCapSolarBoard::updateWhiteStatusLed() {
 void SenseCapSolarBoard::loop() {
   mesh::MainBoard::loop();   // keep base housekeeping (watchdog etc.) if it ever gains any
   updateWhiteStatusLed();
-}
-
-// `start ota` keeps WHITE on for as long as the application is advertising
-// its BLE OTA service. The heartbeat PWM is stopped and the pin released
-// first, so steady-on is a plain full-brightness GPIO drive (no PWM vs
-// digitalWrite conflict). On a failed start nothing changes: the heartbeat
-// keeps its normal blinking.
-bool SenseCapSolarBoard::startOTAUpdate(const char *id, char reply[]) {
-  const bool started = NRF52Board::startOTAUpdate(id, reply);
-  if (started) {
-    white_led_ota_active_ = true;
-    whiteLedHeartbeatOff();
-    digitalWrite(LED_WHITE, LED_STATE_ON);
-  }
-  return started;
 }
 #endif  // SENSECAP_SOLAR_WHITE_LED

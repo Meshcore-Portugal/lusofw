@@ -88,6 +88,8 @@ This document provides an overview of CLI commands that can be sent to MeshCore 
 **Usage:**
 - `start ota`
 
+**Note:** On nRF52, the node replies `OK: 0x<target_id>` and reboots into its bootloader after 2 seconds. It leaves the mesh until the update ends or the bootloader times out. OTAFIX has no timeout, so do not send this command to a remote OTAFIX node unless someone is there to update or reset it.
+
 ---
 
 ### Erase/Factory Reset
