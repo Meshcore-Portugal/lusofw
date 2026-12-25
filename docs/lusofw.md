@@ -97,6 +97,31 @@ Build flag: `LUSOFW_ADVERT_PROTECT`. Code: `src/lusofw/AdvertProtection.cpp`.
 
 A repeater relays the flood advert of each remote repeater at most once every 12 hours, keyed on public key. Duplicates are still processed locally (contacts, neighbours, time) but not retransmitted. This stops old firmware stuck in a boot loop from flooding the mesh with adverts for hours. The table lives in RAM and resets on reboot.
 
+## Version in adverts
+
+Build flag: `LUSOFW_ADVERT_VERSION`. Code: `src/lusofw/AdvertVersion.h`.
+
+Every node adds a 2-byte marker to its own adverts, in the `feature 2` field (flag `0x40`) that upstream reserves for future use. If upstream gives that field a meaning, turn this flag off.
+
+| Byte on air | Content |
+|---|---|
+| First | `0x4C` for lusofw, `0x6C` for an official lusofw build. Only `main-release.yaml` sets `LUSOFW_OFFICIAL_BUILD`, so release candidates and local builds send `0x4C` |
+| Second | Year mod 4 in bits 7-6, month in bits 5-2, patch minus 1 in bits 1-0. Patch 4 means 4 or later |
+
+`2026.11.1` is `6C AC` in an official build and `4C AC` in any other. The release candidate number is not sent, and 2030 decodes as 2026. Anyone can set the official bit in their own build, so treat it as information, not proof.
+
+```js
+// feat2 as returned by meshcore.js 1.12.0 or later
+const b = feat2 >> 8;
+const isLusofw = feat2 !== null && (feat2 & 0xdf) === 0x4c;
+const official = (feat2 & 0x20) !== 0;
+const version = `${2026 + (((b >> 6) + 2) & 3)}.${(b >> 2) & 15}.${(b & 3) + 1}`;
+```
+
+meshcore.js 1.11.0 and older do not know the field and show the two bytes at the start of the name.
+
+The marker is left out when the name needs the space. That happens above 21 bytes with a location and above 29 without one. A repeater with such a name sends its version without the name instead: the second scheduled flood advert after boot, and every seventh after that, carries type, location and marker only. It replaces the normal advert in that slot, so there is no extra airtime. Companions ignore adverts without a name, so contacts keep the name but miss that one update. Room servers, sensors and companions with long names send no version.
+
 ## Mobile repeater filter
 
 Build flag: none.
