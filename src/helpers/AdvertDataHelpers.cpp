@@ -13,7 +13,8 @@
       app_data[0] |= ADV_FEAT1_MASK;
       memcpy(&app_data[i], &_extra1, 2); i += 2;
     }
-    if (_extra2) {
+    // lusofw: never shorten the name to fit the version marker
+    if (_extra2 && (!_name || strlen(_name) <= (size_t)(MAX_ADVERT_DATA_SIZE - i - 2))) {
       app_data[0] |= ADV_FEAT2_MASK;
       memcpy(&app_data[i], &_extra2, 2); i += 2;
     }

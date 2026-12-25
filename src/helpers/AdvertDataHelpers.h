@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <Mesh.h>
+#include <lusofw/AdvertVersion.h>
 
 #define ADV_TYPE_NONE         0
 #define ADV_TYPE_CHAT         1
@@ -22,7 +23,7 @@ class AdvertDataBuilder {
   const char* _name;
   int32_t _lat, _lon;
   uint16_t _extra1 = 0;
-  uint16_t _extra2 = 0;
+  uint16_t _extra2 = LUSOFW_ADVERT_TAG;
 public:
   AdvertDataBuilder(uint8_t adv_type) : _type(adv_type), _name(NULL), _has_loc(false) { }
   AdvertDataBuilder(uint8_t adv_type, const char* name) : _type(adv_type), _name(name), _has_loc(false) { }
