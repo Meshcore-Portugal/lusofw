@@ -730,34 +730,30 @@ Allow user access on your USB port:
 ## 7. Other Questions:
 
 ### 7.1. Q: How to update nRF (RAK, T114, Seeed XIAO) companion, repeater and room server firmware over the air using the new simpler DFU app?
-**A:** The steps below work on both Android and iOS as nRF has made both apps' user interface the same on both platforms:
+**A:** We recommend the [GDFU bootloader](https://github.com/jbrazio/gdfu-bootloader) on every board it supports. See [7.3](#73-q-is-there-a-way-to-lower-the-chance-of-a-failed-ota-device-firmware-update-dfu) for the boards and the update steps. GDFU updates go through the GDFU app and a proxy radio, so the nRF DFU app cannot find a board that runs the GDFU target bootloader.
+
+For a board with another bootloader, use the nRF DFU app. The steps below work on both Android and iOS as nRF has made both apps' user interface the same on both platforms:
 
 1. Download nRF's DFU app from iOS App Store or Android's Play Store, you can find the app by searching for `nrf dfu`, the app's full name is `nRF Device Firmware Update`
 2. On <https://flasher.meshcore.io>, download the **ZIP** version of the firmware for your nRF device (e.g. RAK or Heltec T114 or Seeed Studio's Xiao)
 3. From the MeshCore app, log in remotely to the repeater you want to update with admin privileges
 4. Go to the Command Line tab, type `start ota` and hit enter.
-5. You should see `OK` to confirm the repeater device is now in OTA mode
+5. You should see `OK`. LusoFW replies `OK: 0x<target_id>` and reboots into the bootloader after 2 seconds, so the node leaves the mesh. With OTAFIX it stays there until you update or reset it, so do this only when you are next to the node.
 6. Run the DFU app, then tap `Settings` in the top-right corner
 7. Enable `Packet receipt notifications`, and change `Number of Packets` to 10 for RAK, 8 for T114. 8 also works for RAK.
 8. Select the firmware zip file you downloaded
-9. Select the device you want to update. If the device you want to update is not on the list, try enabling `OTA` on the device again
+9. Select the device you want to update. The bootloader advertises its own name, such as `AdaDFU` or `PROM_DFU`, and not the node name. If the device is not on the list, reset it and send `start ota` again
 10. If the device is not found, enable `Force Scanning` in the DFU app
 11. Tap `Upload` to begin OTA update
 12. If it fails, try toggling Bluetooth on your phone. If that doesn't work, try rebooting your phone. If you keep getting failures at the "Enabling Bootloader" step, try forgetting the nRF board in your iOS or Android device's Bluetooth settings and re-pair it through the DFU app.
 13. Wait for the update to complete. It can take a few minutes.
-14. It is strongly recommended that you install and use the OTAFIX bootloader at <https://github.com/oltaco/Adafruit_nRF52_Bootloader_OTAFIX>.
-15. To update a companion node over OTA, it must be running companion firmware v1.15 or greater.
-16. Please see the MeshCore Blog for additional information on OTA firmware flashing:
-    - <https://blog.meshcore.io/2026/04/06/otafix-bootloader>
+14. To update a companion node over OTA, it must be running companion firmware v1.15 or greater.
+15. Please see the MeshCore Blog for additional information on OTA firmware flashing:
     - <https://blog.meshcore.io/2026/04/02/nrf-ota-update>
 
 
 #### 7.1.1 Q: Can I update Seeed Studio Wio Tracker L1 Pro using OTA?
-**A:**  You can flash this safer bootloader to the Wio Tracker L1 Pro
-<https://github.com/oltaco/Adafruit_nRF52_Bootloader_OTAFIX>
-
-After this bootloader is flashed onto the device, you can trigger an over-the-air update using Bluetooth by holding the button next to the D-Pad and then clicking the reset button. Then follow the same OTA update instructions above. You can skip the `start ota` instruction and start the update using the DFU app.
-
+**A:** Yes. Install the GDFU target bootloader for the Wio Tracker L1, then hold the DFU button while you reset the board to enter radio DFU. From there, follow the GDFU steps in [7.3](#73-q-is-there-a-way-to-lower-the-chance-of-a-failed-ota-device-firmware-update-dfu). GDFU for this board is build-tested only, so keep USB access for the first update.
 
 ### 7.2. Q: How to update ESP32-based devices over the air?
 **A:** For ESP32-based devices (e.g. Heltec V3):
@@ -772,17 +768,23 @@ After this bootloader is flashed onto the device, you can trigger an over-the-ai
 
 
 ### 7.3. Q: Is there a way to lower the chance of a failed OTA device firmware update (DFU)?
-**A:** Yes, developer `che aporeps` has an enhanced OTA DFU bootloader for nRF52 based devices. With this bootloader, if it detects that the application firmware is invalid, it falls back to OTA DFU mode so you can attempt to flash again to recover. This bootloader has other changes to make the OTA DFU process more fault tolerant.
+**A:** Yes. Install the [GDFU bootloader](https://github.com/jbrazio/gdfu-bootloader). It receives firmware over the LoRa radio's GFSK link instead of Bluetooth, so your phone only needs to reach a nearby proxy radio. If the installed firmware is invalid, the bootloader stays in radio DFU and you can send the firmware again. If no update starts within 10 minutes, it goes back to the installed firmware.
 
-Refer to <https://github.com/oltaco/Adafruit_nRF52_Bootloader_OTAFIX> for the latest information.
+1. Install the GDFU target bootloader over USB with the [meshcore.pt bootloader flasher](https://www.meshcore.pt/en/tools/bootloader). Choose the `repeater` role and the band that matches your radio and antenna. Back up the configuration first.
+2. Prepare a proxy within radio range of the board. The [GDFU setup guide](https://github.com/jbrazio/gdfu-bootloader#readme) covers both types, an ESP32 board or a personal radio.
+3. Log in to the repeater as admin and send `start ota`. LusoFW replies `OK: 0x<target_id>` and restarts into the bootloader. Check with `get bootloader.ver` first that the version starts with `gdfu-`.
+4. In the GDFU app, connect to the proxy, select the matching band and discover targets. Choose the board with that ID and send the ZIP firmware.
 
-Currently, the following boards are supported:
+GDFU has target images for these boards. Only the T114 is hardware-tested. The others are build-tested, so try the first update with USB access to the board.
 
 - Heltec Automation Mesh Node T114 / HT-nRF5262
 - Nologo ProMicro NRF52840 (aka SuperMini NRF52840)
-- Seeed Studio SenseCAP Card Tracker T1000-E
+- RAK3401 and RAK4631
+- Seeed Studio SenseCAP Solar P1
 - Seeed Studio Wio Tracker L1
-- Seeed Studio XIAO nRF52840 BLE
+- Seeed Studio XIAO nRF52840 BLE and BLE Sense
+
+GDFU needs an SX1262 radio, so it does not support the SenseCAP Card Tracker T1000-E. That board can use the [OTAFIX bootloader](https://github.com/oltaco/Adafruit_nRF52_Bootloader_OTAFIX), which updates over Bluetooth.
 - Seeed Studio XIAO nRF52840 BLE SENSE
 - RAK 4631
 - RAK WisMesh Tag (new 28/11/2025)

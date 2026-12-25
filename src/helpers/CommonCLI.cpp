@@ -315,14 +315,8 @@ void CommonCLI::handleCommand(uint32_t sender_timestamp, char* command, char* re
         strcpy(reply, "ERR: clock cannot go backwards");
       }
     } else if (memcmp(command, "start ota", 9) == 0) {
-#ifdef WITH_NRF52_WIRELESS_BRIDGE
-      _callbacks->setBridgeState(false);  // release RADIO before SoftDevice takes it over
-#endif
       if (!_board->startOTAUpdate(_prefs->node_name, reply)) {
         strcpy(reply, "Error");
-#ifdef WITH_NRF52_WIRELESS_BRIDGE
-        _callbacks->setBridgeState(_prefs->bridge_enabled);  // OTA did not start, resume bridging
-#endif
       }
     } else if (memcmp(command, "clock", 5) == 0) {
       uint32_t now = getRTCClock()->getCurrentTime();

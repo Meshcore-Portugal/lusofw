@@ -228,8 +228,6 @@ The `*_repeater_bridge_nrf52` builds link nearby repeaters through the nRF52's o
 
 The bridge is on by default. Both ends need the same `bridge.channel` and `bridge.secret`. Every lusofw build has the same default secret, so set your own to keep other bridges in range out of your link. `bridge.txpower` sets the 2.4 GHz power. See [CLI commands](cli_commands.md) for the ranges. The bridge does not acknowledge or resend frames, so a collision or a single wrong bit loses the packet.
 
-BLE and the bridge share one radio. `start ota` stops the bridge first. If OTA does not start, the bridge starts again.
-
 Unplugging USB stops the crystal clock the radio needs. The bridge checks the clock and restarts itself when that happens.
 
 The port follows the PR up to commit `1b396058`, which changed the on-air format. Boards built from an older version of the PR cannot talk to this one, so flash both ends.
@@ -258,7 +256,7 @@ With the `share` policy, adverts carry the GPS position. If there is no GPS fix 
 ## Board fixes
 
 - nRF52: clears the GPREGRET register at boot and before power-off, so a stale DFU value cannot drop the device into the bootloader.
-- nRF52: with a `gdfu-` bootloader, `start ota` reboots straight into it (`LUSOFW_OTA_DIRECT`, on for all builds). The reply is `OK: 0x<target_id>`, the low 32 bits of the BLE address, which is the ID the bootloader beacons. With any other bootloader it falls back to BLE DFU.
+- nRF52: `start ota` always reboots into the bootloader, which runs the update. Upstream starts a BLE DFU service in the firmware first. GDFU opens radio DFU, and Adafruit and OTAFIX open BLE DFU. The reply is `OK: 0x<target_id>`, the low 32 bits of the BLE address, which is the ID GDFU beacons. The mesh is down while the bootloader waits. With no update, GDFU returns to the firmware after 10 minutes and the current Adafruit bootloader after 6. OTAFIX 2.3 has no idle timer and waits until an update or a reset. We recommend the GDFU bootloader on the boards it supports. The [FAQ](faq.md#73-q-is-there-a-way-to-lower-the-chance-of-a-failed-ota-device-firmware-update-dfu) lists them with the install steps.
 - Heltec T114: True-colour Portuguese boot logo and DejaVu Sans font.
 - LilyGo T-LoRa V2.1-1.6: user button removed. GPIO0 floats on this board and could be read as a long press that powers the repeater off.
 - LilyGo T-Echo Lite: uses the SX126x LDO regulator.
