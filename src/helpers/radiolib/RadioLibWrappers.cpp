@@ -95,7 +95,7 @@ void RadioLibWrapper::resetAGC() {
 void RadioLibWrapper::loop() {
 #if defined(LUSOFW_TEMP_RECAL)
   // STATE_RX only: resetAGC() does not guard against a transmission in progress
-  if (resetCalibrates() && state == STATE_RX && _temp_recal.isDue(millis())) {
+  if (_temp_recal_enabled && resetCalibrates() && state == STATE_RX && _temp_recal.isDue(millis())) {
     float temp = _board->getMCUTemperature();
     if (_temp_recal.update(millis(), temp)) {
       resetAGC();

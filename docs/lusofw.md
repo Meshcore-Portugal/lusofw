@@ -139,6 +139,8 @@ Bench result with a T114 repeater at 433.175 MHz and a CW interferer in 3 s burs
 
 Build flag: `LUSOFW_TEMP_RECAL` (on by default). Code: `src/lusofw/TempRecal.h`.
 
+`set temp.recal off` turns it off at runtime and `get temp.recal` shows the state. The default is `on`.
+
 Upstream calibrates the radio at boot, on a frequency change and on the `agc.reset.interval` timer, which is off by default. A node outdoors can then run for months on a calibration made at a different temperature.
 
 lusofw reads the MCU temperature once an hour. When it is 5 °C or more away from the value at the last recalibration, a second reading 15 s later confirms it and the radio gets the same reset as `agc.reset.interval`. The reset does a full calibration, image rejection included. It never runs during a transmission or a reception. The reset also restarts the noise floor, which takes up to 60 s to settle again. The idea and the thresholds come from [ZephCore](https://github.com/liquidraver/ZephCore).

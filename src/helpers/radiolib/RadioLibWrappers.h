@@ -29,6 +29,7 @@ protected:
   uint8_t _preamble_sf;
 #if defined(LUSOFW_TEMP_RECAL)
   TempRecal _temp_recal;
+  bool _temp_recal_enabled = true;
 #endif
 
   void idle();
@@ -76,6 +77,9 @@ public:
   void triggerNoiseFloorCalibrate(int threshold) override;
   void setCADEnabled(bool enable) override { _cad_enabled = enable; }
   void resetAGC() override;
+#if defined(LUSOFW_TEMP_RECAL)
+  void setTempRecalEnabled(bool enable) override { _temp_recal_enabled = enable; }
+#endif
 
   void loop() override;
 
