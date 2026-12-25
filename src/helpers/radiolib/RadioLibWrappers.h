@@ -2,6 +2,9 @@
 
 #include <Mesh.h>
 #include <RadioLib.h>
+#if defined(LUSOFW_TEMP_RECAL)
+#include <lusofw/TempRecal.h>
+#endif
 
 #ifdef USE_CC310_HW_CRYPTO
 #include <Adafruit_nRFCrypto.h>
@@ -24,6 +27,9 @@ protected:
   int8_t _floor_ring[NOISE_FLOOR_RING];
   uint8_t _floor_ring_idx, _floor_ring_n;
   uint8_t _preamble_sf;
+#if defined(LUSOFW_TEMP_RECAL)
+  TempRecal _temp_recal;
+#endif
 
   void idle();
   void startRecv();
@@ -31,6 +37,7 @@ protected:
   virtual bool isReceivingPacket() =0;
   virtual bool lastRxHadCRC() { return true; }
   virtual void doResetAGC();
+  virtual bool resetCalibrates() const { return true; }   // [lusofw] false: doResetAGC() only sleeps
 
 public:
   RadioLibWrapper(PhysicalLayer& radio, mesh::MainBoard& board)

@@ -8,6 +8,9 @@
 #endif
 
 class CustomSX1276Wrapper : public RadioLibWrapper {
+protected:
+  bool resetCalibrates() const override { return false; }
+
 public:
   CustomSX1276Wrapper(CustomSX1276& radio, mesh::MainBoard& board) : RadioLibWrapper(radio, board) { }
 

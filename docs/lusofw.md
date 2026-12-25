@@ -135,6 +135,17 @@ The threshold is measured against a noise floor the radio keeps from RSSI sample
 
 Bench result with a T114 repeater at 433.175 MHz and a CW interferer in 3 s bursts, `int.thresh auto`: upstream's floor and the SF table deferred 0 of 12 transmissions at +4 to +10 dB over the floor. The median floor with 6 dB deferred 3 of 3 at +9 to +10 dB and 5 of 6 at +7 dB, with the transmission following the end of the burst, and still 0 of 6 at +4 to +6 dB.
 
+## Temperature recalibration
+
+Build flag: `LUSOFW_TEMP_RECAL` (on by default). Code: `src/lusofw/TempRecal.h`.
+
+Upstream calibrates the radio at boot, on a frequency change and on the `agc.reset.interval` timer, which is off by default. A node outdoors can then run for months on a calibration made at a different temperature.
+
+lusofw reads the MCU temperature once an hour. When it is 5 °C or more away from the value at the last recalibration, a second reading 15 s later confirms it and the radio gets the same reset as `agc.reset.interval`. The reset does a full calibration, image rejection included. It never runs during a transmission or a reception. The reset also restarts the noise floor, which takes up to 60 s to settle again. The idea and the thresholds come from [ZephCore](https://github.com/liquidraver/ZephCore).
+
+- Applies to SX126x, LLCC68 and LR11x0 radios. SX1276 and LR2021 are excluded because their reset does not calibrate.
+- Needs an MCU temperature reading, which only nRF52 and ESP32 boards provide. Others keep the upstream behaviour.
+
 ## Loop detection
 
 Upstream ships `loop.detect` at `minimal`. lusofw sets it to `moderate` on every version change. Moderate stops forwarding a flood packet whose path already contains the repeater's own hash twice (1-byte hashes) or once (2- and 3-byte hashes).

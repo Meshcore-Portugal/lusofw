@@ -93,6 +93,20 @@ void RadioLibWrapper::resetAGC() {
 }
 
 void RadioLibWrapper::loop() {
+#if defined(LUSOFW_TEMP_RECAL)
+  // STATE_RX only: resetAGC() does not guard against a transmission in progress
+  if (resetCalibrates() && state == STATE_RX && _temp_recal.isDue(millis())) {
+    float temp = _board->getMCUTemperature();
+    if (_temp_recal.update(millis(), temp)) {
+      resetAGC();
+      if (state == STATE_IDLE) {   // not skipped by a reception
+        MESH_DEBUG_PRINTLN("RadioLibWrapper: recalibrated at %d C", (int)temp);
+        _temp_recal.done(temp);
+      }
+    }
+  }
+#endif
+
   if (state == STATE_RX && _num_floor_samples < NUM_NOISE_FLOOR_SAMPLES) {
     if (!isReceivingPacket()) {
       int rssi = getCurrentRSSI();
