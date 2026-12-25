@@ -547,9 +547,12 @@ int MyMesh::handleRequest(ClientInfo *from, uint32_t sender_timestamp, uint8_t r
   return 0; // unknown command
 }
 
-mesh::Packet *MyMesh::createSelfAdvert() {
+mesh::Packet *MyMesh::createSelfAdvert(bool scheduled_flood) {
   uint8_t app_data[MAX_ADVERT_DATA_SIZE];
   uint8_t app_data_len = _cli.buildAdvertData(ADV_TYPE_REPEATER, app_data);
+  if (scheduled_flood) {
+    app_data_len = lusofwVersionAdvert(app_data, app_data_len, LUSOFW_ADVERT_TAG, flood_advert_no++);
+  }
 
   return createAdvert(self_id, app_data, app_data_len);
 }
@@ -1674,7 +1677,7 @@ void MyMesh::loop() {
         updateFloodAdvertTimer();
       } else if (millisHasNowPassed(next_flood_advert)) {
         // The scheduled time has arrived: create and send the self-advertisement.
-        mesh::Packet *pkt = createSelfAdvert();
+        mesh::Packet *pkt = createSelfAdvert(true);
         uint32_t delay_millis = 0;
         if (pkt) {
           sendFloodScoped(default_scope, pkt, delay_millis, _prefs.path_hash_mode + 1);
