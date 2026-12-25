@@ -169,6 +169,9 @@ protected:
     return _prefs.interference_threshold;
   }
 #endif
+  bool getTempRecalEnabled() const override {
+    return _prefs.temp_recal;
+  }
   bool getCADEnabled() const override {
     return _prefs.cad_enabled;
   }

@@ -12,6 +12,9 @@
 #endif
 
 class CustomLR2021Wrapper : public RadioLibWrapper {
+protected:
+  bool resetCalibrates() const override { return false; }
+
 public:
   CustomLR2021Wrapper(CustomLR2021& radio, mesh::MainBoard& board) : RadioLibWrapper(radio, board) { }
 
