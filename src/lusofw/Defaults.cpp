@@ -1,4 +1,5 @@
 #include "Defaults.h"
+#include "RepeaterRole.h"
 
 #include <MeshCore.h>
 #include <string.h>
@@ -20,7 +21,6 @@ bool LusoDefaults::applyDefaults(NodePrefs &prefs, RegionMap &region_map, FILESY
   prefs.advert_loc_policy = ADVERT_LOC_PREFS; // use coordinates from prefs
   prefs.flood_advert_interval = 23;           // defaults to 23h on lusofw, when >0 enabled our custom advert handling
   prefs.loop_detect = LOOP_DETECT_MODERATE;   // default to moderate loop detection
-  prefs.path_hash_mode = 1;                   // default to 2 bytes
 
   // Then layer any version-specific overrides.
   if (versionLessThan(version, "2026.7.1")) {
@@ -79,6 +79,16 @@ bool LusoDefaults::applyDefaults(NodePrefs &prefs, RegionMap &region_map, FILESY
   }
 
   return true;
+}
+
+void LusoDefaults::applyBootDefaults(NodePrefs &prefs) {
+  prefs.path_hash_mode = 1; // 2 bytes
+
+  // The stored tier sets the delay factors, so the reported tier always
+  // matches the running delays. No valid stored tier: use tier 3.
+  if (!RepeaterRole::apply(prefs, prefs.role)) {
+    RepeaterRole::apply(prefs, 3);
+  }
 }
 
 // Platform-consistent file opens, mirroring the vendored openWrite() pattern in

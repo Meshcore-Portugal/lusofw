@@ -13,7 +13,6 @@
 
 #define private public  // test access to LusoDefaults::versionLessThan
 #include <lusofw/Defaults.h>
-#include <lusofw/RepeaterRole.h>
 #undef private
 
 #ifndef LORA_TX_POWER
@@ -61,19 +60,40 @@ TEST(Defaults, VersionOrdering) {
   }
 }
 
-// MyMesh::begin order: applyDefaults first, then tier 3 for nodes with no
-// stored tier, so a fresh install runs tier 3 delays, not upstream ones.
+// MyMesh::begin order: applyDefaults first, then the stored tier, or tier 3 for
+// nodes with no stored tier, so a fresh install runs tier 3 delays, not upstream ones.
 TEST(Defaults, FreshInstallTierAppliedAfterDefaults) {
   TransportKeyStore tks;
   RegionMap rm(tks);
   FILESYSTEM fs;
   NodePrefs prefs = MakePrefs();
   ASSERT_TRUE(LusoDefaults::applyDefaults(prefs, rm, &fs, ""));
-  if (prefs.role > 3) RepeaterRole::apply(prefs, 3);
+  LusoDefaults::applyBootDefaults(prefs);
   EXPECT_EQ(prefs.role, 3);
   EXPECT_FLOAT_EQ(prefs.tx_delay_factor, 0.3f);
   EXPECT_FLOAT_EQ(prefs.rx_delay_base, 3.0f);
   EXPECT_FLOAT_EQ(prefs.direct_tx_delay_factor, 0.1f);
+}
+
+// Fresh installs before 2026.11.1-rc3 stored a tier but ran upstream delays.
+TEST(Defaults, StoredTierRepairsDelaysAtBoot) {
+  NodePrefs prefs = MakePrefs();
+  prefs.role = 2;
+  prefs.tx_delay_factor = 0.5f;
+  prefs.rx_delay_base = 0.0f;
+  prefs.direct_tx_delay_factor = 0.3f;
+  LusoDefaults::applyBootDefaults(prefs);
+  EXPECT_EQ(prefs.role, 2);
+  EXPECT_FLOAT_EQ(prefs.tx_delay_factor, 0.8f);
+  EXPECT_FLOAT_EQ(prefs.rx_delay_base, 3.0f);
+  EXPECT_FLOAT_EQ(prefs.direct_tx_delay_factor, 0.4f);
+}
+
+TEST(Defaults, PathHashModeSetAtBoot) {
+  NodePrefs prefs = MakePrefs();
+  prefs.path_hash_mode = 0;
+  LusoDefaults::applyBootDefaults(prefs);
+  EXPECT_EQ(prefs.path_hash_mode, 1);
 }
 
 TEST(Defaults, BaselineOnFreshInstall) {
@@ -84,7 +104,6 @@ TEST(Defaults, BaselineOnFreshInstall) {
   EXPECT_TRUE(LusoDefaults::applyDefaults(prefs, rm, &fs, ""));
   EXPECT_EQ(prefs.advert_interval, 0);
   EXPECT_EQ(prefs.flood_advert_interval, 23);
-  EXPECT_EQ(prefs.path_hash_mode, 1);
   EXPECT_EQ(prefs.loop_detect, LOOP_DETECT_MODERATE);  // 5dc588d5
   EXPECT_EQ(prefs.cad_enabled, 0);  // a9aa006b: CAD off below 2026.9.1
   EXPECT_EQ(prefs.advert_loc_policy, ADVERT_LOC_PREFS);
