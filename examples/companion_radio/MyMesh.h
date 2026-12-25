@@ -112,7 +112,7 @@ protected:
   float getAirtimeBudgetFactor() const override;
   int getInterferenceThreshold() const override;
   bool getCADEnabled() const override;
-  bool getTempRecalEnabled() const override { return !_prefs.temp_recal_off; }
+  bool getTempRecalEnabled() const override { return _prefs.temp_recal; }
   int getAGCResetInterval() const override {
     return ((int)_prefs.agc_reset_interval) * 4000;   // milliseconds
   }

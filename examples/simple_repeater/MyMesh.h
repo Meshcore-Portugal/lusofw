@@ -169,7 +169,7 @@ protected:
   }
 #endif
   bool getTempRecalEnabled() const override {
-    return !_prefs.temp_recal_off;
+    return _prefs.temp_recal;
   }
   bool getCADEnabled() const override {
     return _prefs.cad_enabled;

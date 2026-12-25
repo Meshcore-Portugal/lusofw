@@ -58,7 +58,7 @@ public:
 #endif
   uint8_t interference_threshold = 0;
   uint8_t agc_reset_interval = 0; // secs / 4
-  uint8_t temp_recal_off = 0;   // [lusofw] 0 = recalibrate on temperature change
+  uint8_t temp_recal = 1;   // [lusofw] recalibrate on temperature change (boolean)
   // Bridge settings
   uint8_t bridge_enabled = 0; // boolean
   uint16_t bridge_delay = 0;  // milliseconds (default 500 ms)
@@ -111,7 +111,7 @@ private:
       def("f_txdelay", _parent->tx_delay_factor);
       def("d_txdelay", _parent->direct_tx_delay_factor);
       def("agc_int", _parent->agc_reset_interval);
-      def("temp_recal_off", _parent->temp_recal_off);
+      def("temp_recal", _parent->temp_recal);
       def("hash_mode", _parent->path_hash_mode);
       def("multi_ack", _parent->multi_acks);
     }
@@ -140,8 +140,8 @@ private:
     void setRxDelay(float d) override { _parent->rx_delay_base = d; markDirty(); }
     uint16_t getAgcResetInt() const override { return _parent->agc_reset_interval * 4; }
     void setAgcResetInt(uint16_t secs) override { _parent->agc_reset_interval = secs / 4; markDirty(); }
-    bool isTempRecalEnabled() const override { return !_parent->temp_recal_off; }
-    void setTempRecalEnabled(bool en) override { _parent->temp_recal_off = !en; markDirty(); }
+    bool isTempRecalEnabled() const override { return _parent->temp_recal; }
+    void setTempRecalEnabled(bool en) override { _parent->temp_recal = en; markDirty(); }
     uint8_t getHashMode() const override { return _parent->path_hash_mode; }
     void setHashMode(uint8_t m) override { _parent->path_hash_mode = m; markDirty(); }
     uint8_t getMultiAcks() const override { return _parent->multi_acks; }
