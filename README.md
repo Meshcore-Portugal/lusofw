@@ -36,7 +36,7 @@ Compared with the upstream MeshCore release that lusofw is based on. Values are 
 
 "Every upgrade" means the value is reset on each firmware version change and anything you set by hand is lost. "Once" means a one-shot migration; your later changes stick. See [defaults migration](docs/lusofw.md#defaults-migration).
 
-Hardware listen-before-talk (`cad`) is off in both firmwares. The RS232 and ESP-NOW bridges come from upstream. The nRF52 wireless bridge is an open upstream PR.
+Hardware listen-before-talk (`cad`) is off in both firmwares. The RS232 and ESP-NOW bridges come from upstream. The nRF52 wireless bridge is a port of an upstream PR, merged after v1.19.0.
 
 ### Added behaviour
 

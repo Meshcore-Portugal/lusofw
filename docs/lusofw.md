@@ -233,6 +233,8 @@ Unplugging USB stops the crystal clock the radio needs. The bridge checks the cl
 
 The port follows the PR up to commit `1b396058`, which changed the on-air format. Boards built from an older version of the PR cannot talk to this one, so flash both ends.
 
+lusofw also fixes a [timer bug in the PR](https://github.com/meshcore-dev/MeshCore/pull/3514#issuecomment-8138821481) that could stop the bridge transmitting for about 23.7 days, starting 24.9 days after boot or after the last busy-channel backoff.
+
 Builds exist for RAK4631, RAK3401, Heltec T114, Heltec T096, Xiao nRF52, SenseCAP Solar, ProMicro and Wio Tracker L1. Releases do not include the Wio Tracker L1 bridge build, so compile that one yourself.
 
 ## Neighbours
