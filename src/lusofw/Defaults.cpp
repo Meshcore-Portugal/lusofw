@@ -4,6 +4,9 @@
 #include <MeshCore.h>
 #include <string.h>
 
+#define STR(x) #x
+#define XSTR(x) STR(x)
+
 /*
  *                        _
  *   _ __ ___ _ __  _ __ (_) ___
@@ -76,6 +79,13 @@ bool LusoDefaults::applyDefaults(NodePrefs &prefs, RegionMap &region_map, FILESY
       }
     }
 #endif
+  }
+
+  // The old FAQ advice was agc.reset.interval 4. SX1262 has the AGC lockup fix, so the periodic
+  // reset only costs airtime and noise floor history. Other radios keep their value.
+  // WRAPPER_CLASS and not USE_SX1262: several SX1262 variants don't define the latter.
+  if (versionLessThan(version, "2026.11.1-rc5") && strcmp(XSTR(WRAPPER_CLASS), "CustomSX1262Wrapper") == 0) {
+    prefs.agc_reset_interval = 0;
   }
 
   return true;
