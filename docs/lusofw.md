@@ -206,7 +206,7 @@ The reset puts the radio to sleep and wakes it. A wake-up sent too soon after th
 | Before | 6/6 | 9 s |
 | After | 0/300 | none |
 
-The reset must not run during a reception, but `isReceiving()` kept state from the previous packet and could miss a new one. `startReceive()` now clears that state. At 62.5 kHz and SF7, with a reset every 0.4 s, a repeater lost 30/450 packets without this change and 0/450 with it. The shortest interval a user can set is 4 s, so the loss in normal use was smaller.
+The reset must not run during a reception, but `isReceiving()` kept state from the previous packet and could miss a new one. `startReceive()` now clears that state. At 62.5 kHz and SF7, with a reset every 0.4 s, a repeater lost 49/750 packets without this change and 6/2500 with it. With no resets it lost 8/1750, so the rest is normal bench loss. The shortest interval a user can set is 4 s, so the loss in normal use was smaller.
 
 - Keep `agc.reset.interval` at `0` on SX1262 boards. The [AGC lockup fix](#agc-lockup-fix) already prevents the lockup, and each reset clears the noise floor history. With an interval of 4 s, a steady carrier raised the floor from -118 to -94 dBm, which weakens `int.thresh`.
 - The wake-up fix applies to SX126x, LLCC68 and STM32WL radios. The state fix also applies to LR11x0. We tested only SX1262 boards on the bench.
