@@ -174,6 +174,26 @@ lusofw reads the MCU temperature once an hour. When it is 5 °C or more away fro
 - Applies to SX126x, LLCC68 and LR11x0 radios. SX1276 and LR2021 are excluded because their reset does not calibrate.
 - Needs an MCU temperature reading, which only nRF52 and ESP32 boards provide. Others keep the upstream behaviour.
 
+## AGC lockup fix
+
+Build flag: `SX126X_REGISTER_PATCH`. `2` clears bits 1 to 7 of register `0x8A3` (lusofw default), `1` sets bit 0 of `0x8B5` (upstream default) and `0` turns the fix off. Code: `applyAgcLockupFix()` in `src/helpers/radiolib/CustomSX1262.h`.
+
+A strong signal near the channel can leave the SX1262 at minimum gain after the signal ends. The RSSI then reads about -78 dBm and the node hears almost nothing until reception restarts. Both registers prevent this. The firmware writes the register at boot and after every AGC reset, because the reset erases it.
+
+The registers differ while the adjacent signal is on. `0x8A3` lets the gain drop, but `0x8B5` tends to hold it near the top step, where the signal overloads the receiver. ST uses `0x8A3` in its own LoRa driver for the STM32WL, which has the same radio.
+
+We measured this on a T114 and a ProMicro joined by a cable with a 40 dB attenuator, at 433.175 MHz and 62.5 kHz bandwidth. The weak packets came from a third board.
+
+| Test | No fix | `0x8B5` | `0x8A3` |
+|---|---|---|---|
+| Lockups after a 30 ms adjacent carrier | 67/68 | 0/68 | 0/68 |
+| Weak packets received with an adjacent carrier on | 91/120 | 55/120 | 97/120 |
+| Weak packets received under random adjacent LoRa traffic | 70/126 | 53/126 | 74/126 |
+
+- On a quiet channel we found no difference between the two registers.
+- Applies to SX1262 boards only. SX1268, LLCC68 and STM32WL boards have no fix, as upstream.
+- The bench had no board with an external LNA.
+
 ## Loop detection
 
 Upstream ships `loop.detect` at `minimal`. lusofw sets it to `moderate` on every version change. Moderate stops forwarding a flood packet whose path already contains the repeater's own hash twice (1-byte hashes) or once (2- and 3-byte hashes).

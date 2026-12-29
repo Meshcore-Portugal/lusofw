@@ -4,7 +4,7 @@
 #include "MeshCore.h"
 
 #ifndef SX126X_REGISTER_PATCH
-  #define SX126X_REGISTER_PATCH 1
+  #define SX126X_REGISTER_PATCH 2   // [lusofw] upstream default: 1
 #endif
 
 class CustomSX1262 : public SX1262 {
@@ -99,8 +99,8 @@ class CustomSX1262 : public SX1262 {
     }
 
     // Prevent AGC lockup under strong off-channel interference. Choose the register at build time:
-    //   -D SX126X_REGISTER_PATCH=1  bit 0 of register 0x8B5 (default)
-    //   -D SX126X_REGISTER_PATCH=2  register 0x8A3, as in ST's LoRa driver for the STM32WL (same radio)
+    //   -D SX126X_REGISTER_PATCH=1  bit 0 of register 0x8B5 (upstream default)
+    //   -D SX126X_REGISTER_PATCH=2  register 0x8A3, as in ST's LoRa driver for the STM32WL (same radio, lusofw default)
     //   -D SX126X_REGISTER_PATCH=0  neither
     void applyAgcLockupFix() {
     #if SX126X_REGISTER_PATCH == 2
