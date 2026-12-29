@@ -117,6 +117,7 @@ class CustomSX1262 : public SX1262 {
     }
 
     int16_t startReceive() override {
+      _activityAt = 0; _headerSeen = false;   // [lusofw] isReceiving() state must not outlive the IRQ flags cleared here
       // include the PREAMBLE_DETECTED irq bit in reported flags
       return SX1262::startReceive(RADIOLIB_SX126X_RX_TIMEOUT_INF, RADIOLIB_IRQ_RX_DEFAULT_FLAGS | (1UL << RADIOLIB_IRQ_PREAMBLE_DETECTED), RADIOLIB_IRQ_RX_DEFAULT_MASK, 0);
     }
