@@ -194,6 +194,22 @@ We measured this on a T114 and a ProMicro joined by a cable with a 40 dB attenua
 - Applies to SX1262 boards only. SX1268, LLCC68 and STM32WL boards have no fix, as upstream.
 - The bench had no board with an external LNA.
 
+## AGC reset
+
+Code: `src/helpers/radiolib/SX126xReset.h` and `startReceive()` in the `Custom*.h` radio classes. `agc.reset.interval` and [temperature recalibration](#temperature-recalibration) use this reset. lusofw fixes two faults in it.
+
+The reset puts the radio to sleep and wakes it. A wake-up sent too soon after the sleep command is lost, and every command after that waits 1 s for the radio. RadioLib waits `delay(1)`, which can return almost at once on nRF52. lusofw waits a fixed 1 ms, checks that the radio woke up and tries up to three times. The code comes from [meshcore-dev/MeshCore#4068](https://github.com/meshcore-dev/MeshCore/pull/4068).
+
+| Reset code | Stalls with the shortest delay forced (ProMicro and T114) | Stall length |
+|---|---|---|
+| Before | 6/6 | 9 s |
+| After | 0/300 | none |
+
+The reset must not run during a reception, but `isReceiving()` kept state from the previous packet and could miss a new one. `startReceive()` now clears that state. At 62.5 kHz and SF7, with a reset every 0.4 s, a repeater lost 30/450 packets without this change and 0/450 with it. The shortest interval a user can set is 4 s, so the loss in normal use was smaller.
+
+- Keep `agc.reset.interval` at `0` on SX1262 boards. The [AGC lockup fix](#agc-lockup-fix) already prevents the lockup, and each reset clears the noise floor history. With an interval of 4 s, a steady carrier raised the floor from -118 to -94 dBm, which weakens `int.thresh`.
+- The wake-up fix applies to SX126x, LLCC68 and STM32WL radios. The state fix also applies to LR11x0. We tested only SX1262 boards on the bench.
+
 ## Loop detection
 
 Upstream ships `loop.detect` at `minimal`. lusofw sets it to `moderate` on every version change. Moderate stops forwarding a flood packet whose path already contains the repeater's own hash twice (1-byte hashes) or once (2- and 3-byte hashes).
