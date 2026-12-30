@@ -305,14 +305,17 @@ void Dispatcher::checkSend() {
   
 #ifdef LUSOFW_DUTY_WINDOW
   // Need room for a full MTU packet within the last hour, else wait for the oldest slot to expire.
+  bool only_reserve_left = false;
   float af = getAirtimeBudgetFactor();
   if (af > 0) {
     uint32_t now = _ms->getMillis();
     uint32_t limit = (uint32_t)(duty_cycle_window_ms / (1.0f + af));
-    if (dc_window.used(now) + _radio->getEstAirtimeFor(MAX_TRANS_UNIT) > limit) {
+    uint32_t needed = dc_window.used(now) + _radio->getEstAirtimeFor(MAX_TRANS_UNIT);
+    if (needed > limit) {
       next_tx_time = futureMillis(dc_window.msToNextSlot(now));
       return;
     }
+    only_reserve_left = needed > limit - limit / 100 * getTxReservePercent();
   }
 #else
   updateTxBudget();
@@ -344,6 +347,14 @@ void Dispatcher::checkSend() {
   cad_busy_start = 0;  // reset busy state
 
   outbound = _mgr->getNextOutbound(_ms->getMillis());   // stale packets already dropped by expireAgedOutbound()
+#ifdef LUSOFW_DUTY_WINDOW
+  if (outbound && only_reserve_left && outbound->isRouteFlood() && outbound->getPathHashCount() > 0) {
+    n_expired++;   // a flood forward, drop it: it would most likely expire before the airtime is free again
+    releasePacket(outbound);
+    outbound = NULL;
+    return;
+  }
+#endif
   if (outbound) {
     int len = 0;
     uint8_t raw[MAX_TRANS_UNIT];

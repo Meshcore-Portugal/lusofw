@@ -233,6 +233,18 @@ lusofw records measured airtime in 61 one-minute slots. The dispatcher sends a p
 
 A node can still spend the whole hour's allowance in one burst. It then stays silent until the oldest slots expire, up to 60 minutes, and the dispatcher drops queued packets older than 60 s. In the test the node transmitted for 7.7 minutes and was then silent for 53. `af 0` (100%) disables the check.
 
+Relayed floods can use only 90% of the allowance. The last 10% stays free for the node's own packets, such as ACKs, replies and adverts, and for direct packets. Once a relayed flood would cut into it, the dispatcher drops that flood. `set dutycycle.reserve <0-50>` changes the share, in percent of the allowance.
+
+| Simulated load, `dutycycle 10` | Admin commands ACKed within 30 s, no reserve | With the 10% reserve |
+|---|---|---|
+| 12% | 66% | 100% |
+| 20% | 44% | 100% |
+| 40% | 25% | 99% |
+
+The simulation used SF8, a 32-packet pool and one admin command a minute. Relaying still stops for 27 to 50 minutes at a time when the load stays above the limit. Heavy direct traffic can use up the reserve too, and a node whose own and direct packets already fill the allowance relays no floods.
+
+An SDR run of 75 minutes on a T114 measured 359 s in the highest hour. Relaying stopped at 322 s, and the node's own adverts kept going out. The simulation and this run used the MeshCore version of the same code ([MeshCore #4268](https://github.com/meshcore-dev/MeshCore/pull/4268)).
+
 `set dutycycle` accepts 10-100%. The firmware clamps `af` to 0-9 on load, so lower values reverted to 10% on reboot.
 
 ## CLI numbers

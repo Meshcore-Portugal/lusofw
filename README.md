@@ -51,7 +51,7 @@ Hardware listen-before-talk (`cad`) is off in both firmwares. The RS232 and ESP-
 | [Path hash hop limits](docs/packet_filter.md#hop-limits-by-path-hash-size) | `set flood.max.hash1 <n>` (also `hash2`, `hash3`) caps the hops of flood packets by the hash size of their path. More info: [full guide](docs/packet_filter.md#hop-limits-by-path-hash-size), [comparison with upstream](docs/lusofw.md#per-type-forwarding-filter) | repeater, room server |
 | [Network time](docs/lusofw.md#network-time) | Sets the clock from a trusted, replay-protected timekeeper | repeater |
 | [Repeater tiers](docs/lusofw.md#repeater-tiers) | `set tier 0-3` sets the three delay factors for the site | repeater |
-| [Duty-cycle window](docs/lusofw.md#duty-cycle-window) | Airtime in any 1 h window stays within the duty cycle; upstream allowed about twice the limit. `set dutycycle` accepts 10-100% | all |
+| [Duty-cycle window](docs/lusofw.md#duty-cycle-window) | Airtime in any 1 h window stays within the duty cycle; upstream allowed about twice the limit. `set dutycycle` accepts 10-100%. The last 10% of the limit is kept for the node's own packets and direct packets (`set dutycycle.reserve <0-50>`) | all |
 | [TX queue expiry](docs/lusofw.md#core-packet-handling) | Drops packets queued longer than 60 s | all |
 | [Busy-channel timeout](docs/lusofw.md#busy-channel-timeout) | Keeps waiting when the channel stays busy instead of forcing TX after 4 s; queue expiry still applies. On the bench, TX inside a longer foreign packet went from 18/20 to 0/20 trials (SDR-measured) | all |
 | [CAD retry jitter](docs/lusofw.md#core-packet-handling) | Busy-channel retry is random 120 to 360 ms instead of 3 fixed steps | all |
