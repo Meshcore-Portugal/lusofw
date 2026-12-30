@@ -240,6 +240,8 @@ Build flag: `LUSOFW_PACKET_FILTER`, the same flag as the receive-side checks und
 
 Upstream's only per-type control is `flood.max.advert`. On repeaters, lusofw adds a rule per packet type: `deny` (all, `flood` or `direct`) and, for floods, a hop limit (`hops`) and a rate limit that allows bursts (`rate`). Direct private messages and their ACKs are always relayed. `flood.max.hash1`, `hash2` and `hash3` limit the hops of floods by path hash size, on repeaters and room servers.
 
+`filter.unknown` limits or blocks floods whose last hop is not in the repeater's neighbour list. Upstream relays them all.
+
 The filter starts off with no rules, and firmware upgrades do not change its settings. See [Packet filter](packet_filter.md) for the commands, the logic, examples, statistics and telemetry channels.
 
 ## Core packet handling
@@ -303,7 +305,11 @@ Builds exist for RAK4631, RAK3401, Heltec T114, Heltec T096, Xiao nRF52, SenseCA
 
 ## Neighbours
 
-Repeater neighbours not heard for 48 hours are removed from the list.
+Each repeater neighbour expires 48 hours after it was last heard, through a direct advert or a discovery reply. Every new one restarts the 48 hours for that neighbour only.
+
+`set discover.neighbors.interval <hours>` repeats `discover.neighbors` every 6 to 168 hours. It is off by default (`0`). In upstream the operator sends each request by hand.
+
+When the [unknown neighbour filter](packet_filter.md#unknown-neighbours) is active, the repeater also sends one request 30 to 60 s after boot, because the list is empty then.
 
 ## Location in adverts
 

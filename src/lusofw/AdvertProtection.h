@@ -34,6 +34,12 @@ public:
    * \param  now     current local time
    */
   static bool allowRepeaterAdvertRepeat(const mesh::Identity& origin, uint32_t now);
+
+  /**
+   * \brief  Drop the record of an origin, so that its next advert may be repeated.
+   *         For an advert that was allowed above but then not repeated.
+   */
+  static void forget(const uint8_t* pub_key);
 };
 
 #endif // LUSOFW_ADVERT_PROTECT

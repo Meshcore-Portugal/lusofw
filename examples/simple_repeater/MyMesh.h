@@ -71,6 +71,7 @@ struct NeighbourInfo {
   mesh::Identity id;
   uint32_t advert_timestamp;
   uint32_t heard_timestamp;
+  uint32_t heard_uptime;   // seconds since boot: expiry must not depend on clock corrections
   int8_t snr; // multiplied by 4, user should divide to get float value
 };
 
@@ -110,6 +111,8 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   RateLimiter discover_limiter, anon_limiter;
   uint32_t pending_discover_tag;
   unsigned long pending_discover_until;
+  unsigned long next_discover = 0;   // next automatic neighbour discovery, 0 = none
+  unsigned long boot_discover = 0;   // the one after boot, for filter.unknown, 0 = none
   bool region_load_active;
   unsigned long dirty_contacts_expiry;
 #if MAX_NEIGHBOURS
@@ -132,6 +135,8 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   // new advert system variables
   unsigned long next_advert_check, next_flood_advert_offset;
 
+  bool isLiveNeighbour(const NeighbourInfo& n) const;
+  bool isKnownNeighbour(const uint8_t* hash, uint8_t hash_size) const;
   void putNeighbour(const mesh::Identity& id, uint32_t timestamp, float snr);
   uint8_t handleLoginReq(const mesh::Identity& sender, const uint8_t* secret, uint32_t sender_timestamp, const uint8_t* data, bool is_flood);
   uint8_t handleAnonRegionsReq(const mesh::Identity& sender, uint32_t sender_timestamp, const uint8_t* data);
@@ -236,6 +241,7 @@ public:
   void sendSelfAdvertisement(int delay_millis, bool flood) override;
   void updateAdvertTimer() override;
   void updateFloodAdvertTimer() override;
+  void updateDiscoverTimer() override;
 
   void setLoggingOn(bool enable) override { _logging = enable; }
 
@@ -247,6 +253,7 @@ public:
   void setTxPower(int8_t power_dbm) override;
   void formatNeighborsReply(char *reply) override;
   void removeNeighbor(const uint8_t* pubkey, int key_len) override;
+  int getNumNeighbours() override;
   void formatStatsReply(char *reply) override;
   void formatRadioStatsReply(char *reply) override;
   void formatPacketStatsReply(char *reply) override;
