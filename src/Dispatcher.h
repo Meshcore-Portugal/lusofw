@@ -183,6 +183,8 @@ protected:
   virtual const char* getLogDateTime() { return ""; }
 
   virtual float getAirtimeBudgetFactor() const;
+  // part of the duty cycle limit that flood forwards can't use, so own and direct packets still go out (LUSOFW_DUTY_WINDOW)
+  virtual uint8_t getTxReservePercent() const { return 10; }
   virtual int calcRxDelay(float score, uint32_t air_time) const;
   virtual uint32_t getCADFailRetryDelay() const;
   virtual uint32_t getCADFailMaxDuration() const;
