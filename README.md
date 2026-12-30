@@ -42,7 +42,7 @@ Hardware listen-before-talk (`cad`) is off in both firmwares. The RS232 and ESP-
 
 | Feature | What it does | Applies to |
 |---|---|---|
-| [Automatic regions](docs/lusofw.md#automatic-regions) | Creates `#europe`, `#pt`, district, macro region and `#pt-433`/`#pt-868` from coordinates or the name prefix | repeater |
+| [Automatic regions](docs/lusofw.md#automatic-regions) | Creates `#europe`, `#pt`, district, macro region and `#pt-433`/`#pt-868` from coordinates or the name prefix | repeater, except STM32WL |
 | [Smart adverts](docs/lusofw.md#smart-adverts) | Flood advert at a slot hashed from name and key, ±3 s jitter | repeater |
 | [Advert protection](docs/lusofw.md#advert-protection) | Relays each remote repeater's advert at most once per 12 h | repeater |
 | [Version in adverts](docs/lusofw.md#version-in-adverts) | Sends a 2-byte lusofw version marker in the `feature 2` field. Names are never shortened for it | all |

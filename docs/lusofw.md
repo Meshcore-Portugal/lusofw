@@ -53,6 +53,8 @@ A node with no stored tier gets tier 3 at boot, after the defaults migration, so
 
 Build flag: `LUSOFW_AUTO_REGIONS`. Code: `src/lusofw/AutoRegions.cpp`, polygons in `src/lusofw/regions/`.
 
+STM32WL boards do not have this feature, because the polygons do not fit in their flash. On those repeaters, create the regions yourself and set the legal limits with `set tx` and `set dutycycle`. The defaults are the board's `LORA_TX_POWER` and a 50% duty cycle.
+
 The repeater works out its regions and creates them in the region map with no manual setup. It tries, in order:
 
 1. The coordinates set with `set lat` / `set lon`, if non-zero and `advert.loc.policy` is not `none`. These are matched against district and macro-region polygons.
@@ -204,7 +206,7 @@ Upstream repeaters use 1-byte path hashes (`path.hash.mode 0`). lusofw uses 2 by
 
 ## Per-type forwarding filter
 
-Build flag: `LUSOFW_PACKET_FILTER`, the same flag as the receive-side checks under [Core packet handling](#core-packet-handling). Code: `src/lusofw/PacketFilter.h`.
+Build flag: `LUSOFW_PACKET_FILTER`, the same flag as the receive-side checks under [Core packet handling](#core-packet-handling). Code: `src/lusofw/PacketFilter.h`. The `LilyGo_T3_STM32_repeater_ina219` build has neither, because they do not fit in its flash.
 
 Upstream's only per-type control is `flood.max.advert`. On repeaters, lusofw adds a rule per packet type: `deny` (all, `flood` or `direct`) and, for floods, a hop limit (`hops`) and a rate limit that allows bursts (`rate`). Direct private messages and their ACKs are always relayed. `flood.max.hash1`, `hash2` and `hash3` limit the hops of floods by path hash size, on repeaters and room servers.
 
@@ -272,7 +274,7 @@ With the `share` policy, adverts carry the GPS position. If there is no GPS fix 
 - GPS is removed from most variants. ThinkNode M4 builds keep it, as do the Heltec T114, SenseCAP MeshTracker X1, SenseCAP Solar P1, Seeed T1000-E, Wio Tracker L1, ThinkNode M8 and Muzi Base superIO companion builds.
 - Sensor drivers are cut to AHTx0, BME280, BMP280 and INA3221. SHTC3 is added on RAK4631 and RAK3112 (RAK1901). Upstream also builds SHT4x, LPS22HB, INA219, INA226, INA260, MLX90614, VL53L0X, BME680 and BMP085.
 - Extra build targets: Heltec V4 RS232 bridge, Heltec V4 R8 ESP-NOW bridge, SenseCap Solar RS232 bridge. The bridges themselves are upstream code. The [nRF52 wireless bridge](#nrf52-wireless-bridge) has its own targets.
-- `MESH_DEBUG` and `LUSOFW_RADIO_DEBUG` are on in `platformio.ini`. Release builds strip them with `DISABLE_DEBUG=1`.
+- `MESH_DEBUG` and `LUSOFW_RADIO_DEBUG` are on in `platformio.ini`. Release builds strip them with `DISABLE_DEBUG=1`. The LilyGo T3 STM32 repeater always builds without them, because they do not fit in its flash.
 - `LUSOFW_STEALTH_MODE` (off by default) makes a repeater ignore node discovery requests.
 - Each supported nRF52 board has a flash-erase UF2, built by the `<Board>_flash_erase` envs in `variants/flash_erase/platformio.ini`. The boards are Heltec T114, ProMicro, RAK3401, RAK4631, SenseCAP Solar and Xiao nRF52. Copy the file to the UF2 drive and it erases internal flash from `0xD4000` up to the bootloader at `0xF4000`, which holds both file systems. On boards with QSPI flash it also erases the whole external chip. It then reboots into the UF2 drive, ready for a clean firmware install. Every release ships these files. Add a board to the env file when lusofw starts building firmware for it.
 
