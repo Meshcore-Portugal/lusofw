@@ -71,7 +71,10 @@ public:
   virtual void setCADEnabled(bool enable) { }
   virtual void setTempRecalEnabled(bool enable) { }   // [lusofw]
 
-  virtual void resetAGC() { }
+  /**
+   * \returns  false if the reset did not run, because a packet is arriving or waiting to be read.
+  */
+  virtual bool resetAGC() { return true; }
 
   virtual bool isInRecvMode() const = 0;
 
