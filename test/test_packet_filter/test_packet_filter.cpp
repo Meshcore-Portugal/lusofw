@@ -7,6 +7,7 @@
 
 #include <Packet.h>
 #include <helpers/RoutingPolicy.h>
+#include <lusofw/AdvertProtection.h>
 #include <lusofw/PacketFilter.h>
 
 namespace {
@@ -502,6 +503,61 @@ TEST(PacketFilter, TypeNames) {
     EXPECT_STREQ("pace", PacketFilter::reasonName(PacketFilter::Reason::PACE));
     EXPECT_STREQ("hash3", PacketFilter::reasonName(PacketFilter::Reason::HASH3));
     EXPECT_STREQ("none", PacketFilter::reasonName(PacketFilter::Reason::NONE));
+  }
+
+  TEST(PacketFilterUnknown, LastHopReadsTheLastEntryForEachHashSize) {
+    for (uint8_t size = 1; size <= 3; size++) {
+      auto p = makeHop(PAYLOAD_TYPE_GRP_TXT, 3, size);
+      EXPECT_EQ(PacketFilter::lastHop(&p), &p.path[2 * size]);
+    }
+  }
+
+  TEST(PacketFilterUnknown, NoLastHopForEmptyPathOrDirect) {
+    auto empty = makeHop(PAYLOAD_TYPE_GRP_TXT, 0);
+    auto direct = makeHop(PAYLOAD_TYPE_TXT_MSG, 3, 2, ROUTE_TYPE_DIRECT);
+    EXPECT_EQ(PacketFilter::lastHop(&empty), nullptr);
+    EXPECT_EQ(PacketFilter::lastHop(&direct), nullptr);
+  }
+
+  TEST(PacketFilterUnknown, ParseKeepsTheRuleOnError) {
+    PacketFilter::Rule r;
+    EXPECT_TRUE(PacketFilter::parseUnknown("rate 5 20", r));
+    for (const char* bad : {"", "rate", "rate 5", "rate 20 5", "rate 5 256", "rate 5 20 1", "denyx"}) {
+      EXPECT_FALSE(PacketFilter::parseUnknown(bad, r)) << bad;
+      EXPECT_EQ(r.soft, 5);
+      EXPECT_EQ(r.hard, 20);
+      EXPECT_EQ(r.deny, PacketFilter::DENY_NONE);
+    }
+    EXPECT_TRUE(PacketFilter::parseUnknown("deny", r));
+    EXPECT_EQ(r.deny, PacketFilter::DENY_ALL); EXPECT_EQ(r.hard, 0);
+    EXPECT_TRUE(PacketFilter::parseUnknown("rate 0 0", r));
+    EXPECT_FALSE(PacketFilter::isActive(r));
+  }
+
+  TEST(PacketFilterUnknown, DenyAndSharedQuotaAreCounted) {
+    PacketFilter::stats.reset();
+    PacketFilter::Policy f;
+    PacketFilter::Rule r;
+    auto grp = makeHop(PAYLOAD_TYPE_GRP_TXT, 2), adv = makeHop(PAYLOAD_TYPE_ADVERT, 2);
+    EXPECT_TRUE(f.allowUnknown(r, MIN, &grp, 1000));   // off: not counted
+    PacketFilter::parseUnknown("rate 1 1", r);
+    EXPECT_TRUE(f.allowUnknown(r, MIN, &grp, 1000));
+    EXPECT_FALSE(f.allowUnknown(r, MIN, &adv, 2000));  // one quota for all types
+    PacketFilter::parseUnknown("deny", r);
+    EXPECT_FALSE(f.allowUnknown(r, MIN, &grp, 200000));
+    EXPECT_EQ(PacketFilter::stats.unk_passed, 1u);
+    EXPECT_EQ(PacketFilter::stats.unk_dropped, 2u);
+    EXPECT_EQ(PacketFilter::stats.dropped(), 0u);      // type counters unchanged
+    EXPECT_EQ(PacketFilter::stats.last_reason, PacketFilter::Reason::UNKNOWN);
+  }
+
+  TEST(AdvertProtection, ForgetReopensTheWindow) {
+    mesh::Identity id;
+    memset(id.pub_key, 0x5A, PUB_KEY_SIZE);
+    EXPECT_TRUE(AdvertProtection::allowRepeaterAdvertRepeat(id, 1000));
+    EXPECT_FALSE(AdvertProtection::allowRepeaterAdvertRepeat(id, 1001));
+    AdvertProtection::forget(id.pub_key);
+    EXPECT_TRUE(AdvertProtection::allowRepeaterAdvertRepeat(id, 1002));
   }
 
   TEST(PacketFilterCli, ParseNumbersIsStrict) {
