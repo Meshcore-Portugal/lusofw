@@ -1308,6 +1308,15 @@ void MyMesh::begin(FILESYSTEM *fs) {
 #if ENV_INCLUDE_GPS == 1
   applyGpsPrefs();
 #endif
+
+  updateDiscoverTimer();
+#if defined(LUSOFW_PACKET_FILTER)
+  // The neighbour list is empty after a boot, and filter.unknown needs it. The random delay
+  // keeps repeaters that lost power together from asking together.
+  if (_prefs.filter_enabled && PacketFilter::isActive(_prefs.filter_unknown)) {
+    next_discover = futureMillis(getRNG()->nextInt(30000, 60000));
+  }
+#endif
 }
 
 void MyMesh::sendFloodScoped(const TransportKey& scope, mesh::Packet* pkt, uint32_t delay_millis, uint8_t path_hash_size) {
@@ -1373,6 +1382,10 @@ void MyMesh::updateAdvertTimer() {
   next_local_advert = 0; // stop the timer
   MESH_DEBUG_PRINTLN("Local advert timer disabled (LUSOFW_SMART_ADVERTS mode)");
 #endif
+}
+
+void MyMesh::updateDiscoverTimer() {
+  next_discover = _prefs.discover_interval ? futureMillis((uint32_t)_prefs.discover_interval * 60 * 60 * 1000) : 0;
 }
 
 void MyMesh::updateFloodAdvertTimer() {
@@ -1725,6 +1738,11 @@ void MyMesh::loop() {
     }
   }
 #endif
+
+  if (next_discover && millisHasNowPassed(next_discover)) {
+    sendNodeDiscoverReq();
+    updateDiscoverTimer();
+  }
 
   if (set_radio_at && millisHasNowPassed(set_radio_at)) { // apply pending (temporary) radio params
     set_radio_at = 0;                                     // clear timer

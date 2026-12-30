@@ -596,6 +596,18 @@ void CommonCLI::handleSetCmd(uint32_t sender_timestamp, char* command, char* rep
       savePrefs();
       strcpy(reply, "OK");
     }
+  } else if (memcmp(config, "discover.neighbors.interval ", 28) == 0) {
+    uint32_t hours;
+    if (strcmp(_callbacks->getRole(), "repeater") != 0) {
+      strcpy(reply, "Error: unsupported");
+    } else if (!StrHelper::parseUInt(&config[28], 0, 168, hours) || (hours > 0 && hours < 6)) {
+      strcpy(reply, "Error: interval range is 6-168 hours");
+    } else {
+      _prefs->discover_interval = (uint8_t)(hours);
+      _callbacks->updateDiscoverTimer();
+      savePrefs();
+      strcpy(reply, "OK");
+    }
   } else if (memcmp(config, "advert.loc ", 11) == 0) {
     if (memcmp(config+11, "none", 4) == 0) {
       _prefs->advert_loc_policy = ADVERT_LOC_NONE;
@@ -919,6 +931,12 @@ void CommonCLI::handleGetCmd(uint32_t sender_timestamp, char* command, char* rep
   const char* config = &command[4];
   if (memcmp(config, "allow.read.only", 15) == 0) {
     sprintf(reply, "> %s", _prefs->allow_read_only ? "on" : "off");
+  } else if (memcmp(config, "discover.neighbors.interval", 27) == 0) {
+    if (strcmp(_callbacks->getRole(), "repeater") != 0) {
+      strcpy(reply, "Error: unsupported");
+    } else {
+      sprintf(reply, "> %d", ((uint32_t) _prefs->discover_interval));
+    }
   } else if (memcmp(config, "flood.advert.interval", 21) == 0) {
     sprintf(reply, "> %d", ((uint32_t) _prefs->flood_advert_interval));
   } else if (memcmp(config, "advert.interval", 15) == 0) {

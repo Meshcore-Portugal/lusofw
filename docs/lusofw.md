@@ -277,6 +277,10 @@ Builds exist for RAK4631, RAK3401, Heltec T114, Heltec T096, Xiao nRF52, SenseCA
 
 Repeater neighbours not heard for 48 hours are removed from the list.
 
+`set discover.neighbors.interval <hours>` repeats `discover.neighbors` every 6 to 168 hours. It is off by default (`0`). In upstream the operator sends each request by hand.
+
+When the [unknown neighbour filter](packet_filter.md#unknown-neighbours) is active, the repeater also sends one request 30 to 60 s after boot, because the list is empty then.
+
 ## Location in adverts
 
 With the `share` policy, adverts carry the GPS position. If there is no GPS fix yet, or the build has no GPS, they carry the latitude and longitude set with `set lat` / `set lon` instead of 0,0. Upstream sends 0,0. A build without GPS can still have `share` saved from an earlier GPS firmware and has no `gps advert` command to change it. The `none` and `prefs` policies behave as upstream in every build. Proposed upstream in [meshcore-dev/MeshCore#3391](https://github.com/meshcore-dev/MeshCore/pull/3391).

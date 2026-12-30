@@ -37,6 +37,7 @@ public:
   uint8_t disable_fwd = 0;
   uint8_t advert_interval = 0;       // minutes / 2
   uint8_t flood_advert_interval = 0; // hours
+  uint8_t discover_interval = 0;     // hours between neighbour discovery requests, 0 = off
   float rx_delay_base = 0;
   float tx_delay_factor = 0;
   char guest_password[16];
@@ -310,6 +311,7 @@ protected:
     def("owner", owner_info, sizeof(owner_info));
     def("adv_int", advert_interval);
     def("f_adv_int", flood_advert_interval);
+    def("disc_int", discover_interval);
     def("role", role);
     def("lat", node_lat);
     def("lon", node_lon);
@@ -350,6 +352,9 @@ public:
   virtual void sendSelfAdvertisement(int delay_millis, bool flood) = 0;
   virtual void updateAdvertTimer() = 0;
   virtual void updateFloodAdvertTimer() = 0;
+  virtual void updateDiscoverTimer() {
+    // no op by default
+  }
   virtual void setLoggingOn(bool enable) = 0;
   virtual void eraseLogFile() = 0;
   virtual void dumpLogFile() = 0;

@@ -110,6 +110,7 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   RateLimiter discover_limiter, anon_limiter;
   uint32_t pending_discover_tag;
   unsigned long pending_discover_until;
+  unsigned long next_discover = 0;   // next automatic neighbour discovery, 0 = none
   bool region_load_active;
   unsigned long dirty_contacts_expiry;
 #if MAX_NEIGHBOURS
@@ -237,6 +238,7 @@ public:
   void sendSelfAdvertisement(int delay_millis, bool flood) override;
   void updateAdvertTimer() override;
   void updateFloodAdvertTimer() override;
+  void updateDiscoverTimer() override;
 
   void setLoggingOn(bool enable) override { _logging = enable; }
 

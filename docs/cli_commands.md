@@ -132,6 +132,21 @@ This document provides an overview of CLI commands that can be sent to MeshCore 
 
 ---
 
+### View or change the neighbor discovery interval
+
+**Usage:**
+- `get discover.neighbors.interval`
+- `set discover.neighbors.interval <hours>`
+
+**Parameters:**
+- `hours`: Interval in hours between automatic `discover.neighbors` requests (6-168), or `0` to disable
+
+**Default:** `0`
+
+**Note:** The first request goes out one interval after boot or after the change. Neighbors expire after 48 hours, so with a longer interval a neighbor that rarely adverts can leave the list between requests.
+
+---
+
 ## Posts (Room Server Only)
 
 ### Post a message as the room server
