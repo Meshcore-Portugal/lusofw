@@ -37,11 +37,14 @@ void RadioLibWrapper::begin() {
     setFlag(); // LoRa packet is already received
   }
 
-  _noise_floor = 0;
   _threshold = 0;
   _cad_enabled = false;
 
-  // start average out some samples
+  clearNoiseFloor();
+}
+
+void RadioLibWrapper::clearNoiseFloor() {
+  _noise_floor = 0;
   _num_floor_samples = 0;
   _floor_sample_sum = 0;
   _floor_ring_idx = _floor_ring_n = 0;
@@ -86,10 +89,7 @@ bool RadioLibWrapper::resetAGC() {
   // Without this, a stuck _noise_floor of -120 makes the sampling threshold
   // too low (-106) to accept normal samples (~-105), self-reinforcing the
   // stuck value even after the receiver has recovered.
-  _noise_floor = 0;
-  _num_floor_samples = 0;
-  _floor_sample_sum = 0;
-  _floor_ring_idx = _floor_ring_n = 0;
+  clearNoiseFloor();
   return true;
 }
 
@@ -113,7 +113,7 @@ void RadioLibWrapper::loop() {
       int rssi = getCurrentRSSI();
       // [lusofw] SX126x reports -127 until the RSSI register updates after startReceive()/TX;
       // such a sample is stale, not a quiet channel, so it must not enter the floor average.
-      if (rssi > -125 && rssi < _noise_floor + SAMPLING_THRESHOLD) {  // only consider samples below current floor + sampling THRESHOLD
+      if (rssi > -127 && rssi < _noise_floor + SAMPLING_THRESHOLD) {  // only consider samples below current floor + sampling THRESHOLD
         _num_floor_samples++;
         _floor_sample_sum += rssi;
       }
@@ -140,7 +140,7 @@ void RadioLibWrapper::loop() {
       while (j > 0 && sorted[j - 1] > k) { sorted[j] = sorted[j - 1]; j--; }
       sorted[j] = k;
     }
-    _noise_floor = sorted[_floor_ring_n / 2];
+    _noise_floor = sorted[(_floor_ring_n - 1) / 2];
     _floor_sample_sum = 0;
 
     #ifdef MESH_DEBUG_NOISE_FLOOR
