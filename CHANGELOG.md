@@ -53,6 +53,8 @@ main@a2921870ce519bc05db29e1a8aa6d717ba19624c
 - CI: Adicionados os variants `*_repeater_bridge_nrf52` das placas nRF52 que também têm ponte RS232 (RAK4631, Heltec T114 com e sem ecrã, Heltec T096, Xiao nRF52, SenseCAP Solar e ProMicro), e também da RAK3401, aos fluxos de trabalho de pré-lançamento e de lançamento.
 - BUILD: Adicionado o ambiente `heltec_v4_r8_repeater_bridge_espnow` para o repetidor Heltec V4 R8 com ponte ESP-NOW.
 - BUILD: O ambiente `Heltec_v3_repeater_bridge_espnow` volta a compilar. Faltava-lhe a flag `-I src/helpers/ui/server`, necessária desde a sincronização com o MeshCore v1.19.0, e a compilação falhava com `UITask.h: No such file or directory`.
+- BUILD: Os repetidores STM32WL (Wio-E5, Wio-E5 mini, Tiny Relay, Nucleo WL55JC, LilyGo T3 STM32 e RAK3x72) voltam a compilar. O firmware excedia os 224 KB de flash disponíveis, pelo que estas placas deixam de incluir as regiões automáticas (`LUSOFW_AUTO_REGIONS`). As regiões, a potência e o duty cycle têm de ser configurados manualmente. O repetidor LilyGo T3 STM32 compila também sem logs de debug e a sua variante com INA219 não inclui o filtro de pacotes (`LUSOFW_PACKET_FILTER`). Na RAK3x72, faltava definir `LORA_TX_POWER`, agora com o valor 22.
+- TESTES: O teste `test_companion_node_prefs` volta a compilar e a correr no ambiente `native`.
 - DEVCONTAINER: Adicionados GitHub CLI e extensão C/C++; actualizadas a configuração e as extensões do Claude Code.
 
 ## [v2026.9.2] - 26/09/2026
