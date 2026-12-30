@@ -278,14 +278,13 @@ Best practice is when you set up a new repeater, choose a public key that is not
 
 
 ### 3.7. Q: My repeater may be suffering from deafness due to high power interference near my mesh's frequency, it is not hearing other in-range MeshCore radios. What can I do?
-**A:** This may be due to the SX1262 radio's auto gain control feature. You can use this command to periodically reset its AGC.
+**A:** A strong signal near the channel can lock the SX1262 receiver at minimum gain. lusofw prevents this on all SX1262 boards (see [AGC lockup fix](lusofw.md#agc-lockup-fix)), so leave `agc.reset.interval` at `0`, the default.
 
-`set agc.reset.interval <number>`
+Boards with an SX1268, LLCC68 or STM32WL radio don't have that fix. On those you can reset the AGC periodically:
 
-The `<number>` unit is in seconds and is incremented by 4. `set agc.reset.interval 4` works well to cure deafness.
+`set agc.reset.interval <seconds>`
 
-This is a very low-cost operation. AGC reset is done by simply setting `state = STATE_IDLE;` in function `RadioLibWrapper::resetAGC()` in `RadioLibWrappers.cpp`
-
+The firmware rounds the value down to a multiple of 4. Each reset puts the radio to sleep and recalibrates it, so the node can't receive for about 30 ms. It also clears the noise floor history, which makes `int.thresh` less effective against a steady carrier.
 
 ### 3.8. Q: How do I make my repeater an observer on the mesh?
 **A:** The observer instruction is available here: <https://analyzer.letsmesh.net/observer/onboard>

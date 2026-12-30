@@ -30,6 +30,7 @@ These are one-shot migrations. They run once, when upgrading from an older versi
 | 2026.7.1 | `af` set to `1.0`. |
 | 2026.9.1-rc4 | `radio_manual` latch inferred: set if `af` is not 1.0 or `tx` is not the board default. |
 | 2026.9.1 | `cad` turned off. `int.thresh` set to `auto` (255) if it was `0`. RX boosted gain turned on (SX1262/SX1268). The legacy `#portugal` region is removed. |
+| 2026.11.1-rc5 | `agc.reset.interval` set to `0` on SX1262 boards (see [AGC reset](#agc-reset)). |
 
 The companion firmware runs its own one-shot migration: the first time it loads prefs saved before this flag existed, an `int_thr` of `0` becomes `auto`. It then records `int_thr_mig` in the prefs, so a `0` set later stays off.
 
@@ -195,6 +196,22 @@ We measured this on a T114 and a ProMicro joined by a cable with a 40 dB attenua
 - On a quiet channel we found no difference between the two registers.
 - Applies to SX1262 boards only. SX1268, LLCC68 and STM32WL boards have no fix, as upstream.
 - The bench had no board with an external LNA.
+
+## AGC reset
+
+Code: `src/helpers/radiolib/SX126xReset.h` and `startReceive()` in the `Custom*.h` radio classes. `agc.reset.interval` and [temperature recalibration](#temperature-recalibration) use this reset. lusofw fixes two faults in it.
+
+The reset puts the radio to sleep and wakes it. A wake-up sent too soon after the sleep command is lost, and every command after that waits 1 s for the radio. RadioLib waits `delay(1)`, which can return almost at once on nRF52. lusofw waits a fixed 1 ms, checks that the radio woke up and tries up to three times. The code comes from [meshcore-dev/MeshCore#4068](https://github.com/meshcore-dev/MeshCore/pull/4068).
+
+| Reset code | Stalls with the shortest delay forced (ProMicro and T114) | Stall length |
+|---|---|---|
+| Before | 6/6 | 9 s |
+| After | 0/300 | none |
+
+The reset must not run during a reception, but `isReceiving()` kept state from the previous packet and could miss a new one. `startReceive()` now clears that state. At 62.5 kHz and SF7, with a reset every 0.4 s, a repeater lost 49/750 packets without this change and 6/2500 with it. With no resets it lost 8/1750, so the rest is normal bench loss. The shortest interval a user can set is 4 s, so the loss in normal use was smaller.
+
+- Keep `agc.reset.interval` at `0` on SX1262 boards. The [AGC lockup fix](#agc-lockup-fix) already prevents the lockup, and each reset clears the noise floor history. With an interval of 4 s, a steady carrier raised the floor from -118 to -94 dBm, which weakens `int.thresh`.
+- The wake-up fix applies to SX126x, LLCC68 and STM32WL radios. The state fix also applies to LR11x0. We tested only SX1262 boards on the bench.
 
 ## Loop detection
 

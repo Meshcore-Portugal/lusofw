@@ -76,6 +76,7 @@ class CustomLR1121 : public LR1121 {
     bool getRxBoostedGainMode() const { return _rx_boosted; }
 
     int16_t startReceive() override {
+      _activityAt = 0; _headerSeen = false;   // [lusofw] isReceiving() state must not outlive the IRQ flags cleared here
       // include the PREAMBLE_DETECTED irq bit in reported flags.
       return LR1121::startReceive(RADIOLIB_LR11X0_RX_TIMEOUT_INF, RADIOLIB_IRQ_RX_DEFAULT_FLAGS | (1UL << RADIOLIB_IRQ_PREAMBLE_DETECTED), RADIOLIB_IRQ_RX_DEFAULT_MASK, 0);
     }

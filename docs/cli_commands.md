@@ -722,7 +722,9 @@ Flood packets forwarded for other nodes can't use this part of the limit. It sta
 **Parameters:**
 - `value`: Interval in seconds rounded down to a multiple of 4 (17 becomes 16). 0 to disable.
 
-**Default:** `0.0`
+**Default:** `0`
+
+**Note:** Repeaters with an SX1262 set this to `0` once, when upgrading from a version older than 2026.11.1-rc5. A value you set after that stays. See [AGC reset](lusofw.md#agc-reset).
 
 ---
 

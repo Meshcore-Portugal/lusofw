@@ -26,6 +26,7 @@ Compared with the upstream MeshCore release that lusofw is based on. Values are 
 | [`loop.detect`](docs/lusofw.md#loop-detection) | `minimal` | `moderate` | repeater | every upgrade |
 | [`path.hash.mode`](docs/lusofw.md#2-byte-path-hashes) | `0` (1 byte) | `1` (2 bytes) | repeater, companion | repeater: every boot. Companion: fresh install |
 | [`int.thresh`](docs/lusofw.md#interference-threshold-auto-mode) | `0` (off) | `auto` (6 dB over the median floor) | repeater, companion | once |
+| [`agc.reset.interval`](docs/lusofw.md#agc-reset) | `0` (off) | `0`; clears an older saved value | repeater, SX1262 boards | once |
 | [`af` / duty cycle](docs/lusofw.md#radio-regulation) | `1.0` (50%) | `9.0` (10%) when located in Europe | repeater | until set by hand |
 | [`tx` power](docs/lusofw.md#radio-regulation) | board default | capped at 27, 14 or 10 dBm by EU sub-band | repeater | until set by hand |
 | [`txdelay` / `rxdelay` / `direct.txdelay`](docs/lusofw.md#repeater-tiers) | 0.5 / 0.0 / 0.3 | tier 3: 0.3 / 3.0 / 0.1 for nodes with no stored tier | repeater | every boot |
@@ -59,6 +60,7 @@ Hardware listen-before-talk (`cad`) is off in both firmwares. The RS232 and ESP-
 | [RSSI listen-before-talk](docs/lusofw.md#noise-floor) | Noise floor is the median of the last 60 s and ignores stale samples, so a carrier of under 30 s doesn't hide inside it; the busy check takes the worst of 3 reads. With `int.thresh` set, the node waits for a non-LoRa carrier to end instead of transmitting over it (12/12 → 0/12 on the bench) | all |
 | [Temperature recalibration](docs/lusofw.md#temperature-recalibration) | Recalibrates the radio when the board temperature has moved 5 °C (`set temp.recal on\|off`, on by default); upstream calibrates at boot, on a frequency change or on the `agc.reset.interval` timer (off by default) | boards with an nRF52 or ESP32 and an SX126x or LR11x0 radio |
 | [AGC lockup fix](docs/lusofw.md#agc-lockup-fix) | Stops a strong off-channel signal from leaving the receiver deaf. Uses register `0x8A3`; upstream uses `0x8B5`, which received fewer weak packets next to an adjacent carrier on the bench (55/120 against 97/120) | boards with an SX1262 radio |
+| [AGC reset fixes](docs/lusofw.md#agc-reset) | The AGC reset checks that the radio woke up and doesn't cut off a packet being received. Upstream's reset can stall the node for several seconds (6/6 → 0/300 on the bench with the worst-case delay forced) | boards with an SX126x radio; LR11x0 for the packet part |
 | [Damaged packet checks](docs/lusofw.md#core-packet-handling) | Drops encrypted packets whose ciphertext isn't a multiple of 16 bytes (the header CRC-flag check is now upstream) | all |
 | [Advert location fallback](docs/lusofw.md#location-in-adverts) | With the `share` policy and no GPS fix, adverts use the `set lat` / `set lon` position instead of 0,0 | repeater, room, sensor |
 | [Strict CLI numbers](docs/lusofw.md#cli-numbers) | `set flood.max abc` or `256` returns an error. Upstream saves 0, replies `OK` and the repeater stops relaying floods | repeater, room, sensor |
