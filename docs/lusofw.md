@@ -210,6 +210,19 @@ The reset puts the radio to sleep and wakes it. A wake-up sent too soon after th
 
 The reset must not run during a reception, but `isReceiving()` kept state from the previous packet and could miss a new one. `startReceive()` now clears that state. At 62.5 kHz and SF7, with a reset every 0.4 s, a repeater lost 49/750 packets without this change and 6/2500 with it. With no resets it lost 8/1750, so the rest is normal bench loss. The shortest interval a user can set is 4 s, so the loss in normal use was smaller.
 
+With `agc.reset.interval` on, the periodic reset is skipped when the node decoded a valid packet within the last interval, because the receiver is working. The check is `isAGCResetDue()` in `src/Dispatcher.h`, adapted from [meshcore-dev/MeshCore#3752](https://github.com/meshcore-dev/MeshCore/pull/3752). This is a 4 s interval on a ProMicro and a T114, both boards added together:
+
+| | Without the skip | With the skip |
+|---|---|---|
+| Resets in 2 x 62 s of continuous traffic | 12 | 2 |
+| Resets in 2 x 37 s with a packet every 6 s | 19 | 6 |
+| Noise floor readings more than 3 dB off, continuous traffic | 20/280 | 0/280 |
+| Packets lost | 1/500 | 0/500 |
+
+The loss difference is one packet, so the gain is in the noise floor. With gaps between packets longer than the interval, the resets still run.
+
+A receiver stuck at low gain can still hear a strong neighbour, so one reset runs every hour even with constant traffic (`AGC_FORCED_RESET_MILLIS`). Upstream's PR waits 24 hours. It also skips the reset when a packet is queued to send. lusofw doesn't, because a stuck AGC can make the channel look busy and that reset is the cure.
+
 - Keep `agc.reset.interval` at `0` on SX1262 boards. The [AGC lockup fix](#agc-lockup-fix) already prevents the lockup, and each reset clears the noise floor history. With an interval of 4 s, a steady carrier raised the floor from -118 to -94 dBm, which weakens `int.thresh`.
 - The wake-up fix applies to SX126x, LLCC68 and STM32WL radios. The state fix also applies to LR11x0. We tested only SX1262 boards on the bench.
 
