@@ -132,6 +132,7 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   // new advert system variables
   unsigned long next_advert_check, next_flood_advert_offset;
 
+  bool isKnownNeighbour(const uint8_t* hash, uint8_t hash_size) const;
   void putNeighbour(const mesh::Identity& id, uint32_t timestamp, float snr);
   uint8_t handleLoginReq(const mesh::Identity& sender, const uint8_t* secret, uint32_t sender_timestamp, const uint8_t* data, bool is_flood);
   uint8_t handleAnonRegionsReq(const mesh::Identity& sender, uint32_t sender_timestamp, const uint8_t* data);
@@ -247,6 +248,7 @@ public:
   void setTxPower(int8_t power_dbm) override;
   void formatNeighborsReply(char *reply) override;
   void removeNeighbor(const uint8_t* pubkey, int key_len) override;
+  int getNumNeighbours() override;
   void formatStatsReply(char *reply) override;
   void formatRadioStatsReply(char *reply) override;
   void formatPacketStatsReply(char *reply) override;

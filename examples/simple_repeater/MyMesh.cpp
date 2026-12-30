@@ -654,6 +654,21 @@ bool MyMesh::allowPacketForward(const mesh::Packet *packet) {
   }
 
 #if defined(LUSOFW_PACKET_FILTER)
+  // Floods whose last hop is not a known neighbour. With no neighbours known (eg. after a reboot)
+  // everything passes, unless strict. Runs before the per-type rules, so its drops use no type quota.
+  const uint8_t* hop = PacketFilter::lastHop(packet);
+  if (_prefs.filter_enabled && hop != NULL && (_prefs.filter_unknown_strict || getNumNeighbours() > 0)
+      && !isKnownNeighbour(hop, packet->getPathHashSize())
+      && !_filter.allowUnknown(_prefs.filter_unknown, _prefs.filter_period, packet, millis())) {
+    MESH_DEBUG_PRINTLN("allowPacketForward: blocked, last hop is not a known neighbour");
+    getTables()->clear(packet);   // a copy from a known neighbour may still arrive
+#if defined(LUSOFW_ADVERT_PROTECT)
+    // This copy started the 12h window. A suppressed advert never gets here (do-not-retransmit).
+    if (packet->getPayloadType() == PAYLOAD_TYPE_ADVERT) AdvertProtection::forget(packet->payload);
+#endif
+    return false;
+  }
+
   // per-type policy: deny (flood, direct), and for floods a hop cap and a quota (see lusofw/PacketFilter.h).
   // A direct copy already relayed is not our decision any more (the direct path asks us before
   // wasSeen), so it must not be counted twice. Floods reach here only as first copies, but
@@ -1481,6 +1496,25 @@ void MyMesh::removeNeighbor(const uint8_t *pubkey, int key_len) {
     }
   }
 #endif
+}
+
+int MyMesh::getNumNeighbours() {
+  int n = 0;
+#if MAX_NEIGHBOURS
+  for (int i = 0; i < MAX_NEIGHBOURS; i++) {
+    if (neighbours[i].heard_timestamp > 0) n++;
+  }
+#endif
+  return n;
+}
+
+bool MyMesh::isKnownNeighbour(const uint8_t* hash, uint8_t hash_size) const {
+#if MAX_NEIGHBOURS
+  for (int i = 0; i < MAX_NEIGHBOURS; i++) {
+    if (neighbours[i].heard_timestamp > 0 && neighbours[i].id.isHashMatch(hash, hash_size)) return true;
+  }
+#endif
+  return false;
 }
 
 void MyMesh::startRegionsLoad() {

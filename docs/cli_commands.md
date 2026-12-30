@@ -912,6 +912,29 @@ The counters live in RAM: `clear stats` resets them, and so does a reboot.
 
 ---
 
+#### Filter floods from unknown neighbours (repeater)
+**Usage:**
+- `get filter.unknown`
+- `set filter.unknown off`
+- `set filter.unknown deny`
+- `set filter.unknown rate <soft> <hard>`
+- `get filter.unknown.strict`
+- `set filter.unknown.strict <state>`
+
+**Parameters:**
+- `off`: relays them (default)
+- `deny`: never relays a flood whose last hop is not in the neighbour list
+- `rate <soft> <hard>`: one quota for all of them, with the same meaning and period as `set filter <type> rate`
+- `state`: `on` applies the rule even when the neighbour list is empty, for example after a reboot. `off` relays everything until a neighbour is known.
+
+**Default:** `off`, strict `off`
+
+**Build flag:** `LUSOFW_PACKET_FILTER` (on by default)
+
+**Note:** Applies only while `packet.filter` is `on`. Floods heard straight from their sender and direct packets always pass. With `deny` and strict `on`, the repeater relays no floods from other repeaters until it learns a neighbour. See [Packet filter](packet_filter.md#unknown-neighbours).
+
+---
+
 #### Reset the packet filter to its defaults
 **Usage:**
 - `filter.defaults`
@@ -919,6 +942,7 @@ The counters live in RAM: `clear stats` resets them, and so does a reboot.
 Resets the packet filter at once, with no reboot:
 
 - `packet.filter` `off`
+- `filter.unknown` and `filter.unknown.strict` `off`
 - every type `off`
 - `filter.period` `60`
 - `flood.max.hash1`, `hash2`, `hash3` = `64`, `32`, `21`

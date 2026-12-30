@@ -210,6 +210,8 @@ Build flag: `LUSOFW_PACKET_FILTER`, the same flag as the receive-side checks und
 
 Upstream's only per-type control is `flood.max.advert`. On repeaters, lusofw adds a rule per packet type: `deny` (all, `flood` or `direct`) and, for floods, a hop limit (`hops`) and a rate limit that allows bursts (`rate`). Direct private messages and their ACKs are always relayed. `flood.max.hash1`, `hash2` and `hash3` limit the hops of floods by path hash size, on repeaters and room servers.
 
+`filter.unknown` limits or blocks floods whose last hop is not in the repeater's neighbour list. Upstream relays them all.
+
 The filter starts off with no rules, and firmware upgrades do not change its settings. See [Packet filter](packet_filter.md) for the commands, the logic, examples, statistics and telemetry channels.
 
 ## Core packet handling

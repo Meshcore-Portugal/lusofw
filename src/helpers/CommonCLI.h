@@ -56,6 +56,8 @@ public:
   uint8_t filter_enabled = 0;       // master switch for type_filter (`set packet.filter on|off`)
   uint16_t filter_period = PacketFilter::Window::DEFAULT_PERIOD_S;  // seconds
   PacketFilter::Rule type_filter[16];   // one per PAYLOAD_TYPE
+  PacketFilter::Rule filter_unknown;    // floods from unknown neighbours (`set filter.unknown`); hops unused
+  uint8_t filter_unknown_strict = 0;    // 1 = apply filter_unknown even with no known neighbours
 #endif
   uint8_t interference_threshold = 0;
   uint8_t agc_reset_interval = 0; // secs / 4
@@ -253,7 +255,7 @@ private:
   class RepeatPrefs : public ConfigSerializer {
     NodePrefs* _parent;
 #if defined(LUSOFW_PACKET_FILTER)
-    TypeRulePrefs flt[16];
+    TypeRulePrefs flt[16], unknown;
 #endif
   protected:
     void structure() override {
@@ -272,12 +274,15 @@ private:
         const char* name = PacketFilter::typeName(i);
         if (name != NULL) def(name, flt[i]);
       }
+      def("unknown", unknown);
+      def("unk_strict", _parent->filter_unknown_strict);
 #endif
     }
   public:
     RepeatPrefs(NodePrefs* parent) : _parent(parent) {
 #if defined(LUSOFW_PACKET_FILTER)
       for (uint8_t i = 0; i < 16; i++) flt[i].bind(&parent->type_filter[i]);
+      unknown.bind(&parent->filter_unknown);
 #endif
     }
   };
@@ -353,6 +358,9 @@ public:
   virtual void removeNeighbor(const uint8_t* pubkey, int key_len) {
     // no op by default
   };
+  virtual int getNumNeighbours() {
+    return 0;
+  }
   virtual void formatStatsReply(char *reply) = 0;
   virtual void formatRadioStatsReply(char *reply) = 0;
   virtual void formatPacketStatsReply(char *reply) = 0;
