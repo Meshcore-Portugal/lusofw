@@ -72,7 +72,9 @@ struct NeighbourInfo {
   uint32_t advert_timestamp;
   uint32_t heard_timestamp;
   uint32_t heard_uptime;   // seconds since boot: expiry must not depend on clock corrections
-  int8_t snr; // multiplied by 4, user should divide to get float value
+  float snr;               // dB, a moving average with LUSOFW_PACKET_FILTER
+
+  int8_t snrX4() const { return (int8_t)(snr * 4); }   // wire and CLI format
 };
 
 #ifndef FIRMWARE_BUILD_DATE
@@ -137,6 +139,8 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
 
   bool isLiveNeighbour(const NeighbourInfo& n) const;
   bool isKnownNeighbour(const uint8_t* hash, uint8_t hash_size) const;
+  void heardNeighbour(NeighbourInfo& n, float snr);
+  void heardLastHop(const mesh::Packet* pkt);
   void putNeighbour(const mesh::Identity& id, uint32_t timestamp, float snr);
   uint8_t handleLoginReq(const mesh::Identity& sender, const uint8_t* secret, uint32_t sender_timestamp, const uint8_t* data, bool is_flood);
   uint8_t handleAnonRegionsReq(const mesh::Identity& sender, uint32_t sender_timestamp, const uint8_t* data);

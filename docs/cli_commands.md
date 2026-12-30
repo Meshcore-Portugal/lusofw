@@ -108,9 +108,9 @@ This document provides an overview of CLI commands that can be sent to MeshCore 
 **Usage:** 
 - `neighbors`
 
-**Note:** The output of this command is limited to the 8 most recent adverts.
+**Note:** The output of this command is limited to the 8 most recently heard neighbors.
 
-**Note:** Each line is encoded as `{pubkey-prefix}:{timestamp}:{snr*4}`
+**Note:** Each line is encoded as `{pubkey-prefix}:{seconds since last heard}:{snr*4}`. The SNR is a [moving average](lusofw.md#neighbours).
 
 ---
 

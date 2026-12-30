@@ -294,7 +294,7 @@ With `strict on` and `deny`, the repeater relays no floods from other repeaters 
 
 If `packet.filter` is `on` and `filter.unknown` is not `off`, the repeater sends one `discover.neighbors` request 30 to 60 s after boot. `set discover.neighbors.interval 24` repeats it every 24 hours, which helps if your neighbours rarely advert. Turning the filter on does not send a request, so run `discover.neighbors` yourself.
 
-The list holds repeaters only. A repeater enters it when you hear its advert directly or when it answers `discover.neighbors`, and leaves it after 48 hours of silence. Run `neighbors` before you set `deny`, to check that the repeaters you depend on are there. The far end of a bridge counts as a neighbour only after its advert or discovery reply has arrived.
+The list holds repeaters only. A repeater enters it when you hear its advert directly or when it answers `discover.neighbors`, and leaves it after 48 hours of silence. Floods it relays with 2-byte or 3-byte hashes also keep it in the list. Run `neighbors` before you set `deny`, to check that the repeaters you depend on are there. The far end of a bridge counts as a neighbour only after its advert or discovery reply has arrived.
 
 ### This is not a security control
 
