@@ -64,6 +64,7 @@ Hardware listen-before-talk (`cad`) is off in both firmwares. The RS232 and ESP-
 | [Advert location fallback](docs/lusofw.md#location-in-adverts) | With the `share` policy and no GPS fix, adverts use the `set lat` / `set lon` position instead of 0,0 | repeater, room, sensor |
 | [Strict CLI numbers](docs/lusofw.md#cli-numbers) | `set flood.max abc` or `256` returns an error. Upstream saves 0, replies `OK` and the repeater stops relaying floods | repeater, room, sensor |
 | [Neighbour expiry](docs/lusofw.md#neighbours) | Forgets neighbours not heard for 48 h | repeater |
+| [Neighbour SNR average](docs/lusofw.md#neighbours) | Averages the SNR of each neighbour. Floods it relays with 2-byte or 3-byte path hashes also update its SNR and last-heard time | repeater |
 | [Neighbour discovery interval](docs/lusofw.md#neighbours) | `set discover.neighbors.interval <hours>` repeats `discover.neighbors` every 6 to 168 h. Off by default | repeater |
 | [Board fixes](docs/lusofw.md#board-fixes) | nRF52 DFU register, nRF52 OTA through the bootloader (GDFU recommended), T-LoRa V2.1 phantom button | all nRF52, T-LoRa V2.1 |
 | [Flash-erase UF2](docs/lusofw.md#build-changes) | Erases internal and QSPI file systems, then reboots into the UF2 drive for a clean install | supported nRF52 boards |

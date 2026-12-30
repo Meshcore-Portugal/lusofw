@@ -275,7 +275,11 @@ Builds exist for RAK4631, RAK3401, Heltec T114, Heltec T096, Xiao nRF52, SenseCA
 
 ## Neighbours
 
-Each repeater neighbour expires 48 hours after it was last heard, through a direct advert or a discovery reply. Every new one restarts the 48 hours for that neighbour only.
+Each repeater neighbour expires 48 hours after it was last heard, through a direct advert, a discovery reply or a flood it relayed. Every new one restarts the 48 hours for that neighbour only.
+
+A relayed flood identifies the neighbour by the last hash in its path. It counts only when that hash has 2 or 3 bytes and matches a single neighbour. It never adds a neighbour to the list. Upstream refreshes a neighbour only from adverts and discovery replies.
+
+The SNR in the neighbour list is a moving average for each repeater. Each new reception has a weight of 1/8. Upstream shows the last value.
 
 `set discover.neighbors.interval <hours>` repeats `discover.neighbors` every 6 to 168 hours. It is off by default (`0`). In upstream the operator sends each request by hand.
 

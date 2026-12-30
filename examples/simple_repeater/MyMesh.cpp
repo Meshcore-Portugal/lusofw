@@ -94,6 +94,29 @@ bool MyMesh::isLiveNeighbour(const NeighbourInfo& n) const {
   return n.heard_timestamp > 0 && (uint32_t)(uptime_millis / 1000) - n.heard_uptime <= NEIGHBOUR_EXPIRATION_SECS;
 }
 
+void MyMesh::heardNeighbour(NeighbourInfo& n, float snr) {
+  n.snr += (snr - n.snr) / 8;
+  n.heard_timestamp = getRTCClock()->getCurrentTime();
+  n.heard_uptime = uptime_millis / 1000;
+}
+
+// A relayed flood names its transmitter only by path hash, so it refreshes a neighbour but never adds
+// one. 1-byte hashes are ignored: too many repeaters share the same byte.
+void MyMesh::heardLastHop(const mesh::Packet* pkt) {
+#if MAX_NEIGHBOURS
+  const uint8_t* hop = PacketFilter::lastHop(pkt);
+  if (hop == NULL || pkt->getPathHashSize() < 2) return;
+
+  NeighbourInfo* match = NULL;
+  for (int i = 0; i < MAX_NEIGHBOURS; i++) {
+    if (!isLiveNeighbour(neighbours[i]) || !neighbours[i].id.isHashMatch(hop, pkt->getPathHashSize())) continue;
+    if (match) return;   // two neighbours share this hash
+    match = &neighbours[i];
+  }
+  if (match) heardNeighbour(*match, pkt->getSNR());
+#endif
+}
+
 void MyMesh::putNeighbour(const mesh::Identity &id, uint32_t timestamp, float snr) {
 #if MAX_NEIGHBOURS // check if neighbours enabled
   for (int i = 0; i < MAX_NEIGHBOURS; i++) {
@@ -121,11 +144,10 @@ void MyMesh::putNeighbour(const mesh::Identity &id, uint32_t timestamp, float sn
   }
 
   // update neighbour info
+  if (!id.matches(neighbour->id)) neighbour->snr = snr;   // new: the average starts here
   neighbour->id = id;
   neighbour->advert_timestamp = timestamp;
-  neighbour->heard_timestamp = getRTCClock()->getCurrentTime();
-  neighbour->heard_uptime = uptime_millis / 1000;
-  neighbour->snr = (int8_t)(snr * 4);
+  heardNeighbour(*neighbour, snr);
 #endif
 }
 
@@ -483,7 +505,7 @@ int MyMesh::handleRequest(ClientInfo *sender, uint32_t sender_timestamp, uint8_t
         uint32_t heard_seconds_ago = getRTCClock()->getCurrentTime() - neighbour->heard_timestamp;
         memcpy(&results_buffer[results_offset], neighbour->id.pub_key, pubkey_prefix_length); results_offset += pubkey_prefix_length;
         memcpy(&results_buffer[results_offset], &heard_seconds_ago, 4); results_offset += 4;
-        memcpy(&results_buffer[results_offset], &neighbour->snr, 1); results_offset += 1;
+        results_buffer[results_offset++] = (uint8_t)neighbour->snrX4();
         results_count++;
 #endif
 
@@ -709,6 +731,8 @@ void MyMesh::logRxRaw(float snr, float rssi, const uint8_t raw[], int len) {
 }
 
 void MyMesh::logRx(mesh::Packet *pkt, int len, float score) {
+  heardLastHop(pkt);   // here, so that duplicates and packets we do not relay count too
+
 #ifdef WITH_BRIDGE
   if (_prefs.bridge_pkt_src == 1) {
     bridge.sendPacket(pkt);
@@ -1492,7 +1516,7 @@ void MyMesh::formatNeighborsReply(char *reply) {
 
     // add next neighbour
     uint32_t secs_ago = getRTCClock()->getCurrentTime() - neighbour->heard_timestamp;
-    sprintf(dp, "%s:%d:%d", hex, secs_ago, neighbour->snr);
+    sprintf(dp, "%s:%d:%d", hex, secs_ago, neighbour->snrX4());
     while (*dp)
       dp++; // find end of string
   }
