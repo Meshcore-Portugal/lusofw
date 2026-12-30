@@ -88,14 +88,17 @@
 
 #define LAZY_CONTACTS_WRITE_DELAY    5000
 
-void MyMesh::putNeighbour(const mesh::Identity &id, uint32_t timestamp, float snr) {
-#if MAX_NEIGHBOURS // check if neighbours enabled
 #define NEIGHBOUR_EXPIRATION_SECS (60 * 60 * 24 * 2) // 2 days
 
-  uint32_t now = getRTCClock()->getCurrentTime();
+bool MyMesh::isLiveNeighbour(const NeighbourInfo& n) const {
+  return n.heard_timestamp > 0 && (uint32_t)(uptime_millis / 1000) - n.heard_uptime <= NEIGHBOUR_EXPIRATION_SECS;
+}
+
+void MyMesh::putNeighbour(const mesh::Identity &id, uint32_t timestamp, float snr) {
+#if MAX_NEIGHBOURS // check if neighbours enabled
   for (int i = 0; i < MAX_NEIGHBOURS; i++) {
     // Cleanup old neighbours
-    if (now >= neighbours[i].heard_timestamp && now - neighbours[i].heard_timestamp > NEIGHBOUR_EXPIRATION_SECS) {
+    if (!isLiveNeighbour(neighbours[i])) {
       memset(&neighbours[i], 0, sizeof(NeighbourInfo));
     }
   }
@@ -121,6 +124,7 @@ void MyMesh::putNeighbour(const mesh::Identity &id, uint32_t timestamp, float sn
   neighbour->id = id;
   neighbour->advert_timestamp = timestamp;
   neighbour->heard_timestamp = getRTCClock()->getCurrentTime();
+  neighbour->heard_uptime = uptime_millis / 1000;
   neighbour->snr = (int8_t)(snr * 4);
 #endif
 }
@@ -659,7 +663,7 @@ bool MyMesh::allowPacketForward(const mesh::Packet *packet) {
   const uint8_t* hop = PacketFilter::lastHop(packet);
   if (_prefs.filter_enabled && hop != NULL && (_prefs.filter_unknown_strict || getNumNeighbours() > 0)
       && !isKnownNeighbour(hop, packet->getPathHashSize())
-      && !_filter.allowUnknown(_prefs.filter_unknown, _prefs.filter_period, packet, millis())) {
+      && !_filter.allowUnknown(_prefs.filter_unknown, _prefs.type_filter, _prefs.filter_period, packet, millis())) {
     MESH_DEBUG_PRINTLN("allowPacketForward: blocked, last hop is not a known neighbour");
     getTables()->clear(packet);   // a copy from a known neighbour may still arrive
 #if defined(LUSOFW_ADVERT_PROTECT)
@@ -1314,7 +1318,7 @@ void MyMesh::begin(FILESYSTEM *fs) {
   // The neighbour list is empty after a boot, and filter.unknown needs it. The random delay
   // keeps repeaters that lost power together from asking together.
   if (_prefs.filter_enabled && PacketFilter::isActive(_prefs.filter_unknown)) {
-    next_discover = futureMillis(getRNG()->nextInt(30000, 60000));
+    boot_discover = futureMillis(getRNG()->nextInt(30000, 60000));
   }
 #endif
 }
@@ -1515,7 +1519,7 @@ int MyMesh::getNumNeighbours() {
   int n = 0;
 #if MAX_NEIGHBOURS
   for (int i = 0; i < MAX_NEIGHBOURS; i++) {
-    if (neighbours[i].heard_timestamp > 0) n++;
+    if (isLiveNeighbour(neighbours[i])) n++;
   }
 #endif
   return n;
@@ -1524,7 +1528,7 @@ int MyMesh::getNumNeighbours() {
 bool MyMesh::isKnownNeighbour(const uint8_t* hash, uint8_t hash_size) const {
 #if MAX_NEIGHBOURS
   for (int i = 0; i < MAX_NEIGHBOURS; i++) {
-    if (neighbours[i].heard_timestamp > 0 && neighbours[i].id.isHashMatch(hash, hash_size)) return true;
+    if (isLiveNeighbour(neighbours[i]) && neighbours[i].id.isHashMatch(hash, hash_size)) return true;
   }
 #endif
   return false;
@@ -1739,8 +1743,9 @@ void MyMesh::loop() {
   }
 #endif
 
-  if (next_discover && millisHasNowPassed(next_discover)) {
+  if ((boot_discover && millisHasNowPassed(boot_discover)) || (next_discover && millisHasNowPassed(next_discover))) {
     sendNodeDiscoverReq();
+    boot_discover = 0;
     updateDiscoverTimer();
   }
 

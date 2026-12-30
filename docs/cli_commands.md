@@ -143,7 +143,7 @@ This document provides an overview of CLI commands that can be sent to MeshCore 
 
 **Default:** `0`
 
-**Note:** The first request goes out one interval after boot or after the change. Neighbors expire after 48 hours, so with a longer interval a neighbor that rarely adverts can leave the list between requests.
+**Note:** The first request goes out one interval after boot or after the change. If `filter.unknown` is active, the repeater also sends one 30 to 60 s after boot, whatever the interval. Neighbors expire after 48 hours, so with a longer interval a neighbor that rarely adverts can leave the list between requests.
 
 ---
 
@@ -946,7 +946,7 @@ The counters live in RAM: `clear stats` resets them, and so does a reboot.
 
 **Build flag:** `LUSOFW_PACKET_FILTER` (on by default)
 
-**Note:** Applies only while `packet.filter` is `on`. Floods heard straight from their sender and direct packets always pass. With `deny` and strict `on`, the repeater relays no floods from other repeaters until it learns a neighbour. See [Packet filter](packet_filter.md#unknown-neighbours).
+**Note:** Applies only while `packet.filter` is `on`. Floods heard straight from their sender and direct packets always pass. With `deny` and strict `on`, the repeater relays no floods from other repeaters until it learns a neighbour. `get filter` lists an active rule as `unknown:deny` or `unknown:rate=5/20`. See [Packet filter](packet_filter.md#unknown-neighbours).
 
 ---
 

@@ -334,12 +334,18 @@ namespace PacketFilter {
     Window _win[NUM_TYPES];
     Window _unknown;   // one quota shared by all unknown neighbours
 
-    Reason evaluate(const Rule* rules, uint8_t type, uint16_t period_s, const mesh::Packet* pkt, uint32_t now) {
-      const Rule& r = rules[type];
+    // the part of a rule that does not depend on the quota
+    static Reason fixedDrop(const Rule& r, const mesh::Packet* pkt) {
       if (pkt->isRouteDirect()) return (r.deny & DENY_DIRECT) ? Reason::DENY : Reason::NONE;
       if (r.deny & DENY_FLOOD) return Reason::DENY;
       if (r.max_hops != NO_HOP_CAP && pkt->getPathHashCount() >= r.max_hops) return Reason::HOPS;
-      if (r.hard == 0) return Reason::NONE;
+      return Reason::NONE;
+    }
+
+    Reason evaluate(const Rule* rules, uint8_t type, uint16_t period_s, const mesh::Packet* pkt, uint32_t now) {
+      const Rule& r = rules[type];
+      Reason drop = fixedDrop(r, pkt);
+      if (drop != Reason::NONE || pkt->isRouteDirect() || r.hard == 0) return drop;
       Window& w = _win[type];
       if (w.admit(r.soft, r.hard, period_s, now)) return Reason::NONE;
       return w.full(r.hard) ? Reason::HARD : Reason::PACE;
@@ -366,8 +372,9 @@ namespace PacketFilter {
     }
 
     // Decide whether a flood whose last hop is not a known neighbour may be repeated, and count it.
-    bool allowUnknown(const Rule& rule, uint16_t period_s, const mesh::Packet* pkt, uint32_t now) {
-      if (!isActive(rule)) return true;
+    // A packet that `deny` or `hops` of its type drops anyway is left to allow(), so it uses no quota here.
+    bool allowUnknown(const Rule& rule, const Rule* type_rules, uint16_t period_s, const mesh::Packet* pkt, uint32_t now) {
+      if (!isActive(rule) || fixedDrop(type_rules[pkt->getPayloadType()], pkt) != Reason::NONE) return true;
       if (rule.deny == DENY_NONE && _unknown.admit(rule.soft, rule.hard, period_s, now)) {
         stats.unk_passed++;
         return true;

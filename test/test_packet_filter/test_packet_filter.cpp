@@ -538,17 +538,36 @@ TEST(PacketFilter, TypeNames) {
     PacketFilter::stats.reset();
     PacketFilter::Policy f;
     PacketFilter::Rule r;
+    Rules open;
     auto grp = makeHop(PAYLOAD_TYPE_GRP_TXT, 2), adv = makeHop(PAYLOAD_TYPE_ADVERT, 2);
-    EXPECT_TRUE(f.allowUnknown(r, MIN, &grp, 1000));   // off: not counted
+    EXPECT_TRUE(f.allowUnknown(r, open.r, MIN, &grp, 1000));   // off: not counted
     PacketFilter::parseUnknown("rate 1 1", r);
-    EXPECT_TRUE(f.allowUnknown(r, MIN, &grp, 1000));
-    EXPECT_FALSE(f.allowUnknown(r, MIN, &adv, 2000));  // one quota for all types
+    EXPECT_TRUE(f.allowUnknown(r, open.r, MIN, &grp, 1000));
+    EXPECT_FALSE(f.allowUnknown(r, open.r, MIN, &adv, 2000));  // one quota for all types
     PacketFilter::parseUnknown("deny", r);
-    EXPECT_FALSE(f.allowUnknown(r, MIN, &grp, 200000));
+    EXPECT_FALSE(f.allowUnknown(r, open.r, MIN, &grp, 200000));
     EXPECT_EQ(PacketFilter::stats.unk_passed, 1u);
     EXPECT_EQ(PacketFilter::stats.unk_dropped, 2u);
     EXPECT_EQ(PacketFilter::stats.dropped(), 0u);      // type counters unchanged
     EXPECT_EQ(PacketFilter::stats.last_reason, PacketFilter::Reason::UNKNOWN);
+  }
+
+  // A packet its type rule drops anyway must not use up the unknown-neighbour quota.
+  TEST(PacketFilterUnknown, TypeDenyAndHopCapDoNotSpendTheQuota) {
+    PacketFilter::stats.reset();
+    PacketFilter::Policy f;
+    Rules types;
+    types[PAYLOAD_TYPE_GRP_DATA].deny = PacketFilter::DENY_FLOOD;
+    types[PAYLOAD_TYPE_ADVERT].max_hops = 2;
+    PacketFilter::Rule r;
+    PacketFilter::parseUnknown("rate 1 1", r);
+    auto data = makeHop(PAYLOAD_TYPE_GRP_DATA, 1), adv = makeHop(PAYLOAD_TYPE_ADVERT, 2);
+    auto txt = makeHop(PAYLOAD_TYPE_TXT_MSG, 1);
+    EXPECT_TRUE(f.allowUnknown(r, types.r, MIN, &data, 1000));   // left to the type rule
+    EXPECT_TRUE(f.allowUnknown(r, types.r, MIN, &adv, 1000));
+    EXPECT_EQ(PacketFilter::stats.unk_passed, 0u);
+    EXPECT_TRUE(f.allowUnknown(r, types.r, MIN, &txt, 1000));
+    EXPECT_FALSE(f.allowUnknown(r, types.r, MIN, &txt, 1001));
   }
 
   TEST(AdvertProtection, ForgetReopensTheWindow) {

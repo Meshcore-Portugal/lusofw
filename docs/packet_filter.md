@@ -55,7 +55,7 @@ filter.defaults
 | `filter.defaults` | Removes all rules and limits, and turns the filter off |
 | `get packet.filter`, `get filter.period`, `get flood.max.hash1` | Shows one setting |
 | `get filter.unknown` | Shows the rule, the number of known neighbours and the counters |
-| `get filter` | Shows the switch, the period and every type that has a rule |
+| `get filter` | Shows the switch, the period, an active `filter.unknown` and every type that has a rule |
 | `get filter <type>` | Shows one rule and its counters |
 | `get filter.stats` | Shows what was dropped and why |
 | `clear stats` | Resets the filter counters, along with the other node statistics |
@@ -269,7 +269,7 @@ get filter.unknown
 > rate 5/20 strict=off neighbours=7 passed=41 dropped=6
 ```
 
-Each repeater that relays a flood adds its hash to the end of the path, so the last hash names the repeater you heard the packet from. The filter looks for that hash in the neighbour list, the one `neighbors` shows. If it is not there, `deny` drops the packet and `rate` counts it against a limit. `rate` works as described above and uses the same `filter.period`. All unknown neighbours and all packet types share one limit.
+Each repeater that relays a flood adds its hash to the end of the path, so the last hash names the repeater you heard the packet from. The filter looks for that hash in the neighbour list, the one `neighbors` shows. If it is not there, `deny` drops the packet and `rate` counts it against a limit. `rate` works as described above and uses the same `filter.period`. All unknown neighbours and all packet types share one limit. Packets that `deny` or `hops` drops for their type do not use it, but packets that the type's own `rate` drops do.
 
 This keeps distant repeaters that you hear only now and then from using your airtime.
 
@@ -278,7 +278,7 @@ Two kinds of packet always pass, because they do not say who transmitted them:
 - Floods with an empty path. These come straight from their sender, for example a companion next to the repeater.
 - Direct packets. Their path lists only the hops ahead.
 
-If a packet arrives first from an unknown neighbour and is dropped, the repeater still relays a later copy from a known one.
+If a packet arrives first from an unknown neighbour and is dropped, the repeater still relays a later copy from a known one. It checks each copy again, so `dropped` counts copies.
 
 ### When no neighbour is known
 
