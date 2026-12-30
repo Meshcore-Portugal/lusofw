@@ -108,9 +108,9 @@ This document provides an overview of CLI commands that can be sent to MeshCore 
 **Usage:** 
 - `neighbors`
 
-**Note:** The output of this command is limited to the 8 most recent adverts.
+**Note:** The output of this command is limited to the 8 most recently heard neighbors.
 
-**Note:** Each line is encoded as `{pubkey-prefix}:{timestamp}:{snr*4}`
+**Note:** Each line is encoded as `{pubkey-prefix}:{seconds since last heard}:{snr*4}`. The SNR is a [moving average](lusofw.md#neighbours).
 
 ---
 
@@ -129,6 +129,21 @@ This document provides an overview of CLI commands that can be sent to MeshCore 
 
 **Usage:** 
 - `discover.neighbors`
+
+---
+
+### View or change the neighbor discovery interval
+
+**Usage:**
+- `get discover.neighbors.interval`
+- `set discover.neighbors.interval <hours>`
+
+**Parameters:**
+- `hours`: Interval in hours between automatic `discover.neighbors` requests (6-168), or `0` to disable
+
+**Default:** `0`
+
+**Note:** The first request goes out one interval after boot or after the change. If `filter.unknown` is active, the repeater also sends one 30 to 60 s after boot, whatever the interval. Neighbors expire after 48 hours, so with a longer interval a neighbor that rarely adverts can leave the list between requests.
 
 ---
 
@@ -641,10 +656,26 @@ Refer to the node's manual for the correct settings to use.
 - `set dutycycle 50` — 50% duty cycle (default)
 - `set dutycycle 10` — 10% duty cycle
 
+The limit applies to the airtime sent in the last hour. A node that uses all of it stops sending until the oldest airtime is more than an hour old.
+
 > **Note:** Added in firmware v1.15.0
 
 **Notes:** Refer to the node's manual for the correct settings to use.
 **Setting a value too high may violate the laws in your country.**
+
+---
+
+#### View or change the duty cycle reserve
+**Usage:**
+- `get dutycycle.reserve`
+- `set dutycycle.reserve <value>`
+
+**Parameters:**
+- `value`: Percentage of the duty cycle limit (0-50)
+
+**Default:** `10`
+
+Flood packets forwarded for other nodes can't use this part of the limit. It stays free for the node's own packets, such as ACKs, replies and adverts, and for direct packets. A higher value means fewer forwarded packets on a busy node. It has no effect with `set dutycycle 100`.
 
 ---
 
@@ -706,7 +737,11 @@ Refer to the node's manual for the correct settings to use.
 **Parameters:**
 - `value`: Interval in seconds rounded down to a multiple of 4 (17 becomes 16). 0 to disable.
 
-**Default:** `0.0`
+**Default:** `0`
+
+**Note:** Repeaters with an SX1262 set this to `0` once, when upgrading from a version older than 2026.11.1-rc5. A value you set after that stays. See [AGC reset](lusofw.md#agc-reset).
+
+While the node receives valid packets it skips the reset, except for one every hour.
 
 ---
 
@@ -896,6 +931,29 @@ The counters live in RAM: `clear stats` resets them, and so does a reboot.
 
 ---
 
+#### Filter floods from unknown neighbours (repeater)
+**Usage:**
+- `get filter.unknown`
+- `set filter.unknown off`
+- `set filter.unknown deny`
+- `set filter.unknown rate <soft> <hard>`
+- `get filter.unknown.strict`
+- `set filter.unknown.strict <state>`
+
+**Parameters:**
+- `off`: relays them (default)
+- `deny`: never relays a flood whose last hop is not in the neighbour list
+- `rate <soft> <hard>`: one quota for all of them, with the same meaning and period as `set filter <type> rate`
+- `state`: `on` applies the rule even when the neighbour list is empty, for example after a reboot. `off` relays everything until a neighbour is known.
+
+**Default:** `off`, strict `off`
+
+**Build flag:** `LUSOFW_PACKET_FILTER` (on by default)
+
+**Note:** Applies only while `packet.filter` is `on`. Floods heard straight from their sender and direct packets always pass. With `deny` and strict `on`, the repeater relays no floods from other repeaters until it learns a neighbour. `get filter` lists an active rule as `unknown:deny` or `unknown:rate=5/20`. See [Packet filter](packet_filter.md#unknown-neighbours).
+
+---
+
 #### Reset the packet filter to its defaults
 **Usage:**
 - `filter.defaults`
@@ -903,6 +961,7 @@ The counters live in RAM: `clear stats` resets them, and so does a reboot.
 Resets the packet filter at once, with no reboot:
 
 - `packet.filter` `off`
+- `filter.unknown` and `filter.unknown.strict` `off`
 - every type `off`
 - `filter.period` `60`
 - `flood.max.hash1`, `hash2`, `hash3` = `64`, `32`, `21`

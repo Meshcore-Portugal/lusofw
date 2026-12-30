@@ -64,4 +64,9 @@ bool AdvertProtection::allowRepeaterAdvertRepeat(const mesh::Identity& origin, u
   return true;
 }
 
+void AdvertProtection::forget(const uint8_t* pub_key) {
+  Entry* entry = findEntry(mesh::Identity(pub_key));
+  if (entry != nullptr) *entry = {};
+}
+
 #endif // LUSOFW_ADVERT_PROTECT

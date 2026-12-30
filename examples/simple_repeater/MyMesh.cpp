@@ -88,14 +88,44 @@
 
 #define LAZY_CONTACTS_WRITE_DELAY    5000
 
-void MyMesh::putNeighbour(const mesh::Identity &id, uint32_t timestamp, float snr) {
-#if MAX_NEIGHBOURS // check if neighbours enabled
 #define NEIGHBOUR_EXPIRATION_SECS (60 * 60 * 24 * 2) // 2 days
 
-  uint32_t now = getRTCClock()->getCurrentTime();
+bool MyMesh::isLiveNeighbour(const NeighbourInfo& n) const {
+  return n.heard_timestamp > 0 && (uint32_t)(uptime_millis / 1000) - n.heard_uptime <= NEIGHBOUR_EXPIRATION_SECS;
+}
+
+void MyMesh::heardNeighbour(NeighbourInfo& n, float snr) {
+#if defined(LUSOFW_PACKET_FILTER)
+  n.snr += (snr - n.snr) / 8;
+#else
+  n.snr = snr;
+#endif
+  n.heard_timestamp = getRTCClock()->getCurrentTime();
+  n.heard_uptime = uptime_millis / 1000;
+}
+
+// A relayed flood names its transmitter only by path hash, so it refreshes a neighbour but never adds
+// one. 1-byte hashes are ignored: too many repeaters share the same byte.
+void MyMesh::heardLastHop(const mesh::Packet* pkt) {
+#if MAX_NEIGHBOURS && defined(LUSOFW_PACKET_FILTER)
+  const uint8_t* hop = PacketFilter::lastHop(pkt);
+  if (hop == NULL || pkt->getPathHashSize() < 2) return;
+
+  NeighbourInfo* match = NULL;
+  for (int i = 0; i < MAX_NEIGHBOURS; i++) {
+    if (!isLiveNeighbour(neighbours[i]) || !neighbours[i].id.isHashMatch(hop, pkt->getPathHashSize())) continue;
+    if (match) return;   // two neighbours share this hash
+    match = &neighbours[i];
+  }
+  if (match) heardNeighbour(*match, pkt->getSNR());
+#endif
+}
+
+void MyMesh::putNeighbour(const mesh::Identity &id, uint32_t timestamp, float snr) {
+#if MAX_NEIGHBOURS // check if neighbours enabled
   for (int i = 0; i < MAX_NEIGHBOURS; i++) {
     // Cleanup old neighbours
-    if (now >= neighbours[i].heard_timestamp && now - neighbours[i].heard_timestamp > NEIGHBOUR_EXPIRATION_SECS) {
+    if (!isLiveNeighbour(neighbours[i])) {
       memset(&neighbours[i], 0, sizeof(NeighbourInfo));
     }
   }
@@ -118,10 +148,10 @@ void MyMesh::putNeighbour(const mesh::Identity &id, uint32_t timestamp, float sn
   }
 
   // update neighbour info
+  if (!id.matches(neighbour->id)) neighbour->snr = snr;   // new: the average starts here
   neighbour->id = id;
   neighbour->advert_timestamp = timestamp;
-  neighbour->heard_timestamp = getRTCClock()->getCurrentTime();
-  neighbour->snr = (int8_t)(snr * 4);
+  heardNeighbour(*neighbour, snr);
 #endif
 }
 
@@ -479,7 +509,7 @@ int MyMesh::handleRequest(ClientInfo *sender, uint32_t sender_timestamp, uint8_t
         uint32_t heard_seconds_ago = getRTCClock()->getCurrentTime() - neighbour->heard_timestamp;
         memcpy(&results_buffer[results_offset], neighbour->id.pub_key, pubkey_prefix_length); results_offset += pubkey_prefix_length;
         memcpy(&results_buffer[results_offset], &heard_seconds_ago, 4); results_offset += 4;
-        memcpy(&results_buffer[results_offset], &neighbour->snr, 1); results_offset += 1;
+        results_buffer[results_offset++] = (uint8_t)neighbour->snrX4();
         results_count++;
 #endif
 
@@ -654,6 +684,21 @@ bool MyMesh::allowPacketForward(const mesh::Packet *packet) {
   }
 
 #if defined(LUSOFW_PACKET_FILTER)
+  // Floods whose last hop is not a known neighbour. With no neighbours known (eg. after a reboot)
+  // everything passes, unless strict. Runs before the per-type rules, so its drops use no type quota.
+  const uint8_t* hop = PacketFilter::lastHop(packet);
+  if (_prefs.filter_enabled && hop != NULL && (_prefs.filter_unknown_strict || getNumNeighbours() > 0)
+      && !isKnownNeighbour(hop, packet->getPathHashSize())
+      && !_filter.allowUnknown(_prefs.filter_unknown, _prefs.type_filter, _prefs.filter_period, packet, millis())) {
+    MESH_DEBUG_PRINTLN("allowPacketForward: blocked, last hop is not a known neighbour");
+    getTables()->clear(packet);   // a copy from a known neighbour may still arrive
+#if defined(LUSOFW_ADVERT_PROTECT)
+    // This copy started the 12h window. A suppressed advert never gets here (do-not-retransmit).
+    if (packet->getPayloadType() == PAYLOAD_TYPE_ADVERT) AdvertProtection::forget(packet->payload);
+#endif
+    return false;
+  }
+
   // per-type policy: deny (flood, direct), and for floods a hop cap and a quota (see lusofw/PacketFilter.h).
   // A direct copy already relayed is not our decision any more (the direct path asks us before
   // wasSeen), so it must not be counted twice. Floods reach here only as first copies, but
@@ -690,6 +735,8 @@ void MyMesh::logRxRaw(float snr, float rssi, const uint8_t raw[], int len) {
 }
 
 void MyMesh::logRx(mesh::Packet *pkt, int len, float score) {
+  heardLastHop(pkt);   // here, so that duplicates and packets we do not relay count too
+
 #ifdef WITH_BRIDGE
   if (_prefs.bridge_pkt_src == 1) {
     bridge.sendPacket(pkt);
@@ -1293,6 +1340,15 @@ void MyMesh::begin(FILESYSTEM *fs) {
 #if ENV_INCLUDE_GPS == 1
   applyGpsPrefs();
 #endif
+
+  updateDiscoverTimer();
+#if defined(LUSOFW_PACKET_FILTER)
+  // The neighbour list is empty after a boot, and filter.unknown needs it. The random delay
+  // keeps repeaters that lost power together from asking together.
+  if (_prefs.filter_enabled && PacketFilter::isActive(_prefs.filter_unknown)) {
+    boot_discover = futureMillis(getRNG()->nextInt(30000, 60000));
+  }
+#endif
 }
 
 void MyMesh::sendFloodScoped(const TransportKey& scope, mesh::Packet* pkt, uint32_t delay_millis, uint8_t path_hash_size) {
@@ -1358,6 +1414,10 @@ void MyMesh::updateAdvertTimer() {
   next_local_advert = 0; // stop the timer
   MESH_DEBUG_PRINTLN("Local advert timer disabled (LUSOFW_SMART_ADVERTS mode)");
 #endif
+}
+
+void MyMesh::updateDiscoverTimer() {
+  next_discover = _prefs.discover_interval ? futureMillis((uint32_t)_prefs.discover_interval * 60 * 60 * 1000) : 0;
 }
 
 void MyMesh::updateFloodAdvertTimer() {
@@ -1460,7 +1520,7 @@ void MyMesh::formatNeighborsReply(char *reply) {
 
     // add next neighbour
     uint32_t secs_ago = getRTCClock()->getCurrentTime() - neighbour->heard_timestamp;
-    sprintf(dp, "%s:%d:%d", hex, secs_ago, neighbour->snr);
+    sprintf(dp, "%s:%d:%d", hex, secs_ago, neighbour->snrX4());
     while (*dp)
       dp++; // find end of string
   }
@@ -1481,6 +1541,25 @@ void MyMesh::removeNeighbor(const uint8_t *pubkey, int key_len) {
     }
   }
 #endif
+}
+
+int MyMesh::getNumNeighbours() {
+  int n = 0;
+#if MAX_NEIGHBOURS
+  for (int i = 0; i < MAX_NEIGHBOURS; i++) {
+    if (isLiveNeighbour(neighbours[i])) n++;
+  }
+#endif
+  return n;
+}
+
+bool MyMesh::isKnownNeighbour(const uint8_t* hash, uint8_t hash_size) const {
+#if MAX_NEIGHBOURS
+  for (int i = 0; i < MAX_NEIGHBOURS; i++) {
+    if (isLiveNeighbour(neighbours[i]) && neighbours[i].id.isHashMatch(hash, hash_size)) return true;
+  }
+#endif
+  return false;
 }
 
 void MyMesh::startRegionsLoad() {
@@ -1691,6 +1770,12 @@ void MyMesh::loop() {
     }
   }
 #endif
+
+  if ((boot_discover && millisHasNowPassed(boot_discover)) || (next_discover && millisHasNowPassed(next_discover))) {
+    sendNodeDiscoverReq();
+    boot_discover = 0;
+    updateDiscoverTimer();
+  }
 
   if (set_radio_at && millisHasNowPassed(set_radio_at)) { // apply pending (temporary) radio params
     set_radio_at = 0;                                     // clear timer

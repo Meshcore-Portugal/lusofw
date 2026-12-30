@@ -13,6 +13,7 @@ public:
   uint8_t pub_key[PUB_KEY_SIZE];
   Identity() { memset(pub_key, 0, sizeof(pub_key)); }
   explicit Identity(const uint8_t* src) { memcpy(pub_key, src, PUB_KEY_SIZE); }
+  bool isHashMatch(const uint8_t* hash, uint8_t len) const { return memcmp(hash, pub_key, len) == 0; }
 };
 
 class Utils {

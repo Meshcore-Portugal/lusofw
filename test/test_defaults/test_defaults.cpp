@@ -110,6 +110,18 @@ TEST(Defaults, BaselineOnFreshInstall) {
   EXPECT_EQ(prefs.radio_manual, 0);  // pristine prefs do not latch
 }
 
+// One-shot: the old FAQ value goes away on upgrade, a value set after that stays.
+TEST(Defaults, AgcResetIntervalClearedOnce) {
+  TransportKeyStore tks; RegionMap rm(tks); FILESYSTEM fs;
+  NodePrefs prefs = MakePrefs();
+  prefs.agc_reset_interval = 1;  // 4 s
+  EXPECT_TRUE(LusoDefaults::applyDefaults(prefs, rm, &fs, "2026.11.1-rc4"));
+  EXPECT_EQ(prefs.agc_reset_interval, 0);
+  prefs.agc_reset_interval = 1;
+  EXPECT_TRUE(LusoDefaults::applyDefaults(prefs, rm, &fs, "2026.11.1-rc5"));
+  EXPECT_EQ(prefs.agc_reset_interval, 1);
+}
+
 // Fix 7535f9fa (audit C-3): the latch bootstrap only runs for prefs that
 // predate v2026.9.1-rc4 (before the latch field existed). Values written by
 // the AutoRegions derivation on rc4/rc5 must not be treated as user-set.

@@ -28,6 +28,7 @@ class NodePrefs : public ConfigSerializer {
 public:
   // in-memory backing data
   float airtime_factor = 0;
+  uint8_t tx_reserve = 10;   // percent of the duty cycle limit that flood forwards can't use
   char node_name[32];
   double node_lat = 0, node_lon = 0;
   char password[16];
@@ -36,6 +37,7 @@ public:
   uint8_t disable_fwd = 0;
   uint8_t advert_interval = 0;       // minutes / 2
   uint8_t flood_advert_interval = 0; // hours
+  uint8_t discover_interval = 0;     // hours between neighbour discovery requests, 0 = off
   float rx_delay_base = 0;
   float tx_delay_factor = 0;
   char guest_password[16];
@@ -55,6 +57,8 @@ public:
   uint8_t filter_enabled = 0;       // master switch for type_filter (`set packet.filter on|off`)
   uint16_t filter_period = PacketFilter::Window::DEFAULT_PERIOD_S;  // seconds
   PacketFilter::Rule type_filter[16];   // one per PAYLOAD_TYPE
+  PacketFilter::Rule filter_unknown;    // floods from unknown neighbours (`set filter.unknown`); hops unused
+  uint8_t filter_unknown_strict = 0;    // 1 = apply filter_unknown even with no known neighbours
 #endif
   uint8_t interference_threshold = 0;
   uint8_t agc_reset_interval = 0; // secs / 4
@@ -106,6 +110,7 @@ private:
       def("fem_txgain", _parent->radio_fem_txgain);
       def("tx", _parent->tx_power_dbm);
       def("af", _parent->airtime_factor);
+      def("af_rsv", _parent->tx_reserve);
       def("radio_manual", _parent->radio_manual); // user set tx/duty manually -> AutoRegions won't override
       def("rxdelay", _parent->rx_delay_base);
       def("f_txdelay", _parent->tx_delay_factor);
@@ -128,6 +133,8 @@ private:
     void setCodingRate(uint8_t cr) override { _parent->cr = cr; markDirty(); }
     float getAirtimeFactor() const override { return _parent->airtime_factor; }
     void setAirtimeFactor(float af) override { _parent->airtime_factor = af; _parent->radio_manual = 1; markDirty(); }  // lusofw: AutoRegions must not override
+    uint8_t getTxReserve() const override { return _parent->tx_reserve; }
+    void setTxReserve(uint8_t percent) override { _parent->tx_reserve = percent; markDirty(); }
     bool isCadEnabled() const override { return _parent->cad_enabled; }
     void setCadEnabled(bool en) override { _parent->cad_enabled = en; markDirty(); }
     uint8_t getIntThresh() const override { return _parent->interference_threshold; }
@@ -249,7 +256,7 @@ private:
   class RepeatPrefs : public ConfigSerializer {
     NodePrefs* _parent;
 #if defined(LUSOFW_PACKET_FILTER)
-    TypeRulePrefs flt[16];
+    TypeRulePrefs flt[16], unknown;
 #endif
   protected:
     void structure() override {
@@ -268,12 +275,15 @@ private:
         const char* name = PacketFilter::typeName(i);
         if (name != NULL) def(name, flt[i]);
       }
+      def("unknown", unknown);
+      def("unk_strict", _parent->filter_unknown_strict);
 #endif
     }
   public:
     RepeatPrefs(NodePrefs* parent) : _parent(parent) {
 #if defined(LUSOFW_PACKET_FILTER)
       for (uint8_t i = 0; i < 16; i++) flt[i].bind(&parent->type_filter[i]);
+      unknown.bind(&parent->filter_unknown);
 #endif
     }
   };
@@ -301,6 +311,7 @@ protected:
     def("owner", owner_info, sizeof(owner_info));
     def("adv_int", advert_interval);
     def("f_adv_int", flood_advert_interval);
+    def("disc_int", discover_interval);
     def("role", role);
     def("lat", node_lat);
     def("lon", node_lon);
@@ -341,6 +352,9 @@ public:
   virtual void sendSelfAdvertisement(int delay_millis, bool flood) = 0;
   virtual void updateAdvertTimer() = 0;
   virtual void updateFloodAdvertTimer() = 0;
+  virtual void updateDiscoverTimer() {
+    // no op by default
+  }
   virtual void setLoggingOn(bool enable) = 0;
   virtual void eraseLogFile() = 0;
   virtual void dumpLogFile() = 0;
@@ -349,6 +363,9 @@ public:
   virtual void removeNeighbor(const uint8_t* pubkey, int key_len) {
     // no op by default
   };
+  virtual int getNumNeighbours() {
+    return 0;
+  }
   virtual void formatStatsReply(char *reply) = 0;
   virtual void formatRadioStatsReply(char *reply) = 0;
   virtual void formatPacketStatsReply(char *reply) = 0;

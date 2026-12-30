@@ -78,7 +78,7 @@ public:
   int getNoiseFloor() const override { return _noise_floor; }
   void triggerNoiseFloorCalibrate(int threshold) override;
   void setCADEnabled(bool enable) override { _cad_enabled = enable; }
-  void resetAGC() override;
+  bool resetAGC() override;
 #if defined(LUSOFW_TEMP_RECAL)
   void setTempRecalEnabled(bool enable) override { _temp_recal_enabled = enable; }
 #endif

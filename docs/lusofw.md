@@ -30,6 +30,7 @@ These are one-shot migrations. They run once, when upgrading from an older versi
 | 2026.7.1 | `af` set to `1.0`. |
 | 2026.9.1-rc4 | `radio_manual` latch inferred: set if `af` is not 1.0 or `tx` is not the board default. |
 | 2026.9.1 | `cad` turned off. `int.thresh` set to `auto` (255) if it was `0`. RX boosted gain turned on (SX1262/SX1268). The legacy `#portugal` region is removed. |
+| 2026.11.1-rc5 | `agc.reset.interval` set to `0` on SX1262 boards (see [AGC reset](#agc-reset)). |
 
 The companion firmware runs its own one-shot migration: the first time it loads prefs saved before this flag existed, an `int_thr` of `0` becomes `auto`. It then records `int_thr_mig` in the prefs, so a `0` set later stays off.
 
@@ -52,6 +53,8 @@ A node with no stored tier gets tier 3 at boot, after the defaults migration, so
 ## Automatic regions
 
 Build flag: `LUSOFW_AUTO_REGIONS`. Code: `src/lusofw/AutoRegions.cpp`, polygons in `src/lusofw/regions/`.
+
+STM32WL boards do not have this feature, because the polygons do not fit in their flash. On those repeaters, create the regions yourself and set the legal limits with `set tx` and `set dutycycle`. The defaults are the board's `LORA_TX_POWER` and a 50% duty cycle.
 
 The repeater works out its regions and creates them in the region map with no manual setup. It tries, in order:
 
@@ -195,6 +198,35 @@ We measured this on a T114 and a ProMicro joined by a cable with a 40 dB attenua
 - Applies to SX1262 boards only. SX1268, LLCC68 and STM32WL boards have no fix, as upstream.
 - The bench had no board with an external LNA.
 
+## AGC reset
+
+Code: `src/helpers/radiolib/SX126xReset.h` and `startReceive()` in the `Custom*.h` radio classes. `agc.reset.interval` and [temperature recalibration](#temperature-recalibration) use this reset. lusofw fixes two faults in it.
+
+The reset puts the radio to sleep and wakes it. A wake-up sent too soon after the sleep command is lost, and every command after that waits 1 s for the radio. RadioLib waits `delay(1)`, which can return almost at once on nRF52. lusofw waits a fixed 1 ms, checks that the radio woke up and tries up to three times. The code comes from [meshcore-dev/MeshCore#4068](https://github.com/meshcore-dev/MeshCore/pull/4068).
+
+| Reset code | Stalls with the shortest delay forced (ProMicro and T114) | Stall length |
+|---|---|---|
+| Before | 6/6 | 9 s |
+| After | 0/300 | none |
+
+The reset must not run during a reception, but `isReceiving()` kept state from the previous packet and could miss a new one. `startReceive()` now clears that state. At 62.5 kHz and SF7, with a reset every 0.4 s, a repeater lost 49/750 packets without this change and 6/2500 with it. With no resets it lost 8/1750, so the rest is normal bench loss. The shortest interval a user can set is 4 s, so the loss in normal use was smaller.
+
+With `agc.reset.interval` on, the periodic reset is skipped when the node decoded a valid packet within the last interval, because the receiver is working. The check is `isAGCResetDue()` in `src/Dispatcher.h`, adapted from [meshcore-dev/MeshCore#3752](https://github.com/meshcore-dev/MeshCore/pull/3752). This is a 4 s interval on a ProMicro and a T114, both boards added together:
+
+| | Without the skip | With the skip |
+|---|---|---|
+| Resets in 2 x 62 s of continuous traffic | 12 | 2 |
+| Resets in 2 x 37 s with a packet every 6 s | 19 | 6 |
+| Noise floor readings more than 3 dB off, continuous traffic | 20/280 | 0/280 |
+| Packets lost | 1/500 | 0/500 |
+
+The loss difference is one packet, so the gain is in the noise floor. With gaps between packets longer than the interval, the resets still run.
+
+A receiver stuck at low gain can still hear a strong neighbour, so one reset runs every hour even with constant traffic (`AGC_FORCED_RESET_MILLIS`). Upstream's PR waits 24 hours. It also skips the reset when a packet is queued to send. lusofw doesn't, because a stuck AGC can make the channel look busy and that reset is the cure.
+
+- Keep `agc.reset.interval` at `0` on SX1262 boards. The [AGC lockup fix](#agc-lockup-fix) already prevents the lockup, and each reset clears the noise floor history. With an interval of 4 s, a steady carrier raised the floor from -118 to -94 dBm, which weakens `int.thresh`.
+- The wake-up fix applies to SX126x, LLCC68 and STM32WL radios. The state fix also applies to LR11x0. We tested only SX1262 boards on the bench.
+
 ## Loop detection
 
 Upstream ships `loop.detect` at `minimal`. lusofw sets it to `moderate` on every version change. Moderate stops forwarding a flood packet whose path already contains the repeater's own hash twice (1-byte hashes) or once (2- and 3-byte hashes).
@@ -205,9 +237,11 @@ Upstream repeaters use 1-byte path hashes (`path.hash.mode 0`). lusofw uses 2 by
 
 ## Per-type forwarding filter
 
-Build flag: `LUSOFW_PACKET_FILTER`, the same flag as the receive-side checks under [Core packet handling](#core-packet-handling). Code: `src/lusofw/PacketFilter.h`.
+Build flag: `LUSOFW_PACKET_FILTER`, the same flag as the receive-side checks under [Core packet handling](#core-packet-handling). Code: `src/lusofw/PacketFilter.h`. The `LilyGo_T3_STM32_repeater_ina219` build has neither, because they do not fit in its flash.
 
 Upstream's only per-type control is `flood.max.advert`. On repeaters, lusofw adds a rule per packet type: `deny` (all, `flood` or `direct`) and, for floods, a hop limit (`hops`) and a rate limit that allows bursts (`rate`). Direct private messages and their ACKs are always relayed. `flood.max.hash1`, `hash2` and `hash3` limit the hops of floods by path hash size, on repeaters and room servers.
+
+`filter.unknown` limits or blocks floods whose last hop is not in the repeater's neighbour list. Upstream relays them all.
 
 The filter starts off with no rules, and firmware upgrades do not change its settings. See [Packet filter](packet_filter.md) for the commands, the logic, examples, statistics and telemetry channels.
 
@@ -231,6 +265,18 @@ Upstream limits airtime with a token bucket that starts full and refills at the 
 lusofw records measured airtime in 61 one-minute slots. The dispatcher sends a packet only if a full-MTU packet still fits in the allowance for the last hour (`3600 s / (1 + af)`). In the same test the highest hour was 358 s (10%).
 
 A node can still spend the whole hour's allowance in one burst. It then stays silent until the oldest slots expire, up to 60 minutes, and the dispatcher drops queued packets older than 60 s. In the test the node transmitted for 7.7 minutes and was then silent for 53. `af 0` (100%) disables the check.
+
+Relayed floods can use only 90% of the allowance. The last 10% stays free for the node's own packets, such as ACKs, replies and adverts, and for direct packets. Once a relayed flood would cut into it, the dispatcher drops that flood. `set dutycycle.reserve <0-50>` changes the share, in percent of the allowance.
+
+| Simulated load, `dutycycle 10` | Admin commands ACKed within 30 s, no reserve | With the 10% reserve |
+|---|---|---|
+| 12% | 66% | 100% |
+| 20% | 44% | 100% |
+| 40% | 25% | 99% |
+
+The simulation used SF8, a 32-packet pool and one admin command a minute. Relaying still stops for 27 to 50 minutes at a time when the load stays above the limit. Heavy direct traffic can use up the reserve too, and a node whose own and direct packets already fill the allowance relays no floods.
+
+An SDR run of 75 minutes on a T114 measured 359 s in the highest hour. Relaying stopped at 322 s, and the node's own adverts kept going out. The simulation and this run used the MeshCore version of the same code ([MeshCore #4268](https://github.com/meshcore-dev/MeshCore/pull/4268)).
 
 `set dutycycle` accepts 10-100%. The firmware clamps `af` to 0-9 on load, so lower values reverted to 10% on reboot.
 
@@ -260,7 +306,17 @@ Builds exist for RAK4631, RAK3401, Heltec T114, Heltec T096, Xiao nRF52, SenseCA
 
 ## Neighbours
 
-Repeater neighbours not heard for 48 hours are removed from the list.
+Each repeater neighbour expires 48 hours after it was last heard, through a direct advert, a discovery reply or a flood it relayed. Every new one restarts the 48 hours for that neighbour only.
+
+A relayed flood identifies the neighbour by the last hash in its path. It counts only when that hash has 2 or 3 bytes and matches a single neighbour. It never adds a neighbour to the list. Upstream refreshes a neighbour only from adverts and discovery replies.
+
+The SNR in the neighbour list is a moving average for each repeater. Each new reception has a weight of 1/8. Upstream shows the last value.
+
+The average and the refresh from relayed floods need the `LUSOFW_PACKET_FILTER` build flag, which is on by default. Without it, both work as upstream.
+
+`set discover.neighbors.interval <hours>` repeats `discover.neighbors` every 6 to 168 hours. It is off by default (`0`). In upstream the operator sends each request by hand.
+
+When the [unknown neighbour filter](packet_filter.md#unknown-neighbours) is active, the repeater also sends one request 30 to 60 s after boot, because the list is empty then.
 
 ## Location in adverts
 
@@ -273,7 +329,7 @@ With the `share` policy, adverts carry the GPS position. If there is no GPS fix 
 - GPS is removed from most variants. ThinkNode M4 builds keep it, as do the Heltec T114, SenseCAP MeshTracker X1, SenseCAP Solar P1, Seeed T1000-E, Wio Tracker L1, ThinkNode M8 and Muzi Base superIO companion builds.
 - Sensor drivers are cut to AHTx0, BME280, BMP280 and INA3221. SHTC3 is added on RAK4631 and RAK3112 (RAK1901). Upstream also builds SHT4x, LPS22HB, INA219, INA226, INA260, MLX90614, VL53L0X, BME680 and BMP085.
 - Extra build targets: Heltec V4 RS232 bridge, Heltec V4 R8 ESP-NOW bridge, SenseCap Solar RS232 bridge. The bridges themselves are upstream code. The [nRF52 wireless bridge](#nrf52-wireless-bridge) has its own targets.
-- `MESH_DEBUG` and `LUSOFW_RADIO_DEBUG` are on in `platformio.ini`. Release builds strip them with `DISABLE_DEBUG=1`.
+- `MESH_DEBUG` and `LUSOFW_RADIO_DEBUG` are on in `platformio.ini`. Release builds strip them with `DISABLE_DEBUG=1`. The LilyGo T3 STM32 repeater always builds without them, because they do not fit in its flash.
 - `LUSOFW_STEALTH_MODE` (off by default) makes a repeater ignore node discovery requests.
 - Each supported nRF52 board has a flash-erase UF2, built by the `<Board>_flash_erase` envs in `variants/flash_erase/platformio.ini`. The boards are Heltec T114, ProMicro, RAK3401, RAK4631, SenseCAP Solar and Xiao nRF52. Copy the file to the UF2 drive and it erases internal flash from `0xD4000` up to the bootloader at `0xF4000`, which holds both file systems. On boards with QSPI flash it also erases the whole external chip. It then reboots into the UF2 drive, ready for a clean firmware install. Every release ships these files. Add a board to the env file when lusofw starts building firmware for it.
 
