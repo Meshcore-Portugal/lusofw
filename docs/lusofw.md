@@ -281,6 +281,8 @@ A relayed flood identifies the neighbour by the last hash in its path. It counts
 
 The SNR in the neighbour list is a moving average for each repeater. Each new reception has a weight of 1/8. Upstream shows the last value.
 
+The average and the refresh from relayed floods need the `LUSOFW_PACKET_FILTER` build flag, which is on by default. Without it, both work as upstream.
+
 `set discover.neighbors.interval <hours>` repeats `discover.neighbors` every 6 to 168 hours. It is off by default (`0`). In upstream the operator sends each request by hand.
 
 When the [unknown neighbour filter](packet_filter.md#unknown-neighbours) is active, the repeater also sends one request 30 to 60 s after boot, because the list is empty then.

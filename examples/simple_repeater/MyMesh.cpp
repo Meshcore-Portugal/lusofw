@@ -95,7 +95,11 @@ bool MyMesh::isLiveNeighbour(const NeighbourInfo& n) const {
 }
 
 void MyMesh::heardNeighbour(NeighbourInfo& n, float snr) {
+#if defined(LUSOFW_PACKET_FILTER)
   n.snr += (snr - n.snr) / 8;
+#else
+  n.snr = snr;
+#endif
   n.heard_timestamp = getRTCClock()->getCurrentTime();
   n.heard_uptime = uptime_millis / 1000;
 }
@@ -103,7 +107,7 @@ void MyMesh::heardNeighbour(NeighbourInfo& n, float snr) {
 // A relayed flood names its transmitter only by path hash, so it refreshes a neighbour but never adds
 // one. 1-byte hashes are ignored: too many repeaters share the same byte.
 void MyMesh::heardLastHop(const mesh::Packet* pkt) {
-#if MAX_NEIGHBOURS
+#if MAX_NEIGHBOURS && defined(LUSOFW_PACKET_FILTER)
   const uint8_t* hop = PacketFilter::lastHop(pkt);
   if (hop == NULL || pkt->getPathHashSize() < 2) return;
 

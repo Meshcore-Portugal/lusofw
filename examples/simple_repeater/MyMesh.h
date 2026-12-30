@@ -72,7 +72,7 @@ struct NeighbourInfo {
   uint32_t advert_timestamp;
   uint32_t heard_timestamp;
   uint32_t heard_uptime;   // seconds since boot: expiry must not depend on clock corrections
-  float snr;               // moving average in dB
+  float snr;               // dB, a moving average with LUSOFW_PACKET_FILTER
 
   int8_t snrX4() const { return (int8_t)(snr * 4); }   // wire and CLI format
 };
