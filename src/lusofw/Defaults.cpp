@@ -20,6 +20,9 @@ bool LusoDefaults::applyDefaults(NodePrefs &prefs, RegionMap &region_map, FILESY
   prefs.advert_loc_policy = ADVERT_LOC_PREFS; // use coordinates from prefs
   prefs.flood_advert_interval = 23;           // defaults to 23h on lusofw, when >0 enabled our custom advert handling
   prefs.loop_detect = LOOP_DETECT_MODERATE;   // default to moderate loop detection
+  prefs.path_hash_mode = 2;                   // 3 bytes
+  prefs.flood_max = 32;                       // was 64
+  prefs.flood_max_advert = 6;                 // was 8
 
   // Then layer any version-specific overrides.
   if (versionLessThan(version, "2026.7.1")) {
@@ -47,16 +50,6 @@ bool LusoDefaults::applyDefaults(NodePrefs &prefs, RegionMap &region_map, FILESY
     prefs.rx_boosted_gain = 1;
 #endif
 
-    if (prefs.cad_enabled == 1) {
-      // disable hardware CAD listen-before-talk
-      prefs.cad_enabled = 0;
-    }
-
-    if (prefs.interference_threshold == 0) {
-      // If interference_threshold was not explicitly set, default it to 255
-      prefs.interference_threshold = 255;
-    }
-
 #if defined(LUSOFW_AUTO_REGIONS)
     // Retire the legacy "#portugal" region. applyDefaults owns the region map
     // persistence: it loads the map here and saves only when something was
@@ -77,20 +70,21 @@ bool LusoDefaults::applyDefaults(NodePrefs &prefs, RegionMap &region_map, FILESY
 #endif
   }
 
-#if defined(USE_SX1262)
-  // The old FAQ advice was agc.reset.interval 4. SX1262 has the AGC lockup fix, so the periodic
-  // reset only costs airtime and noise floor history. Other radios keep their value.
   if (versionLessThan(version, "2026.11.1-rc5")) {
+    prefs.cad_enabled = 0;              // no hardware CAD before TX
+    prefs.interference_threshold = 255; // auto, also replaces a value set by hand
+
+#if defined(USE_SX1262)
+    // The old FAQ advice was agc.reset.interval 4. SX1262 has the AGC lockup fix, so the periodic
+    // reset only costs airtime and noise floor history. Other radios keep their value.
     prefs.agc_reset_interval = 0;
-  }
 #endif
+  }
 
   return true;
 }
 
 void LusoDefaults::applyBootDefaults(NodePrefs &prefs) {
-  prefs.path_hash_mode = 1; // 2 bytes
-
   // The stored tier sets the delay factors, so the reported tier always
   // matches the running delays. No valid stored tier: use tier 3.
   if (!RepeaterRole::apply(prefs, prefs.role)) {

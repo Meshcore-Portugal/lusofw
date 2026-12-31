@@ -36,6 +36,8 @@ struct NodePrefs {
   uint8_t agc_reset_interval = 0;
   uint8_t loop_detect = 0;
   uint8_t path_hash_mode = 0;
+  uint8_t flood_max = 0;
+  uint8_t flood_max_advert = 0;
   uint8_t rx_boosted_gain = 0;
   uint8_t advert_loc_policy = 0;
   uint8_t radio_manual = 0;

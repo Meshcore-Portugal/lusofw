@@ -33,6 +33,10 @@ main@a2921870ce519bc05db29e1a8aa6d717ba19624c
 
 - RADIO: With the `LUSOFW_TEMP_RECAL` build flag (on by default), the radio is recalibrated when the board temperature changes by 5 °C. The temperature is read every hour and the change is confirmed 15 s later. Recalibration never interrupts a transmission or a reception, and the noise floor settles again in about 60 s. It applies to nRF52 and ESP32 boards with SX126x, LLCC68 or LR11x0 radios. The `set temp.recal on|off` command (default `on`) turns recalibration on or off.
 
+- REPEATER: Each upgrade now sets `path.hash.mode` to `2` (3-byte path hashes, previously 2), `flood.max` to `32` (previously 64) and `flood.max.advert` to `6` (previously 8). A value set by hand stays until the next upgrade.
+- REPEATER: The upgrade turns `cad` off once. If you turn it on after the upgrade, it stays on.
+- REPEATER: The upgrade sets `int.thresh` to `auto` once and replaces any saved value, `0` included. A value set after the upgrade stays.
+
 ### Fixes
 - RADIO: An AGC reset can no longer stall the node for about 9 s. The firmware could wake the radio too soon after sleep, and every command after that waited 1 s. After such a stall, the SX1262 AGC lockup fix was also lost until the next reset. The problem affected SX126x, LLCC68 and STM32WL radios with `agc.reset.interval` or with `temp.recal`, which is on by default. With the worst-case delay forced on a ProMicro and a T114, the node stalled in 6/6 resets before the fix and in 0/300 after it. Ported from PR [meshcore-dev/MeshCore#4068](https://github.com/meshcore-dev/MeshCore/pull/4068).
 - RADIO: An AGC reset no longer cuts packets off during reception. The firmware kept state from the previous packet and could conclude that the channel was free. On a bench at SF7, with a reset every 0.4 s instead of the 4 s minimum, the repeater lost 49/750 packets before the fix and 6/2500 after it. With no resets it lost 8/1750. Applies to SX126x, LLCC68, STM32WL and LR11x0 radios.
@@ -52,7 +56,6 @@ main@a2921870ce519bc05db29e1a8aa6d717ba19624c
 - REPEATER: Packets received over the bridge (RS232, ESP-NOW or nRF52) now have an SNR of 0. Before, they kept the SNR of an unrelated earlier packet, which showed up in the neighbour list, traces and discovery replies.
 - REPEATER: The nRF52 wireless bridge can no longer stop transmitting for about 23.7 days. This happened from 24.9 days after boot, or after the last busy-channel backoff, while reception kept working. Restarting the bridge did not help and, past that point, could trigger it. [Reported on the upstream PR](https://github.com/meshcore-dev/MeshCore/pull/3514#issuecomment-8138821481).
 - CLI: `set dutycycle` accepts only 10-100%. On reboot, the firmware silently raised values below 10% to 10% (`af` 9). At 1%, packets expired in the queue (60 s) before they could be sent.
-- REPEATER: `path.hash.mode` is now reset to `1` (2-byte hashes) at every boot, not only when the firmware version changes.
 - REPEATER: The 2026.9.1 migration now also turns on RX boosted gain on the SX1262 and SX1268 boards where it was skipped: Xiao S3, Tenstar C3, Nibble Zero Connect, R1 Neo, Heltec MeshPocket V2, GAT562, LilyGo T-Beam 1W, Generic E22 and Meshadventurer. Nodes already running 2026.9.1 or later keep their saved value.
 - REPEATER: On a fresh install, tier 3 is applied after the defaults migration. Before, the 2026.7.1 migration restored the upstream delays and `get tier` reported `3` with the wrong values. Nodes already affected are corrected automatically at boot, according to the stored tier.
 - CLIENT: The `int.thresh` migration from `0` to `auto` runs only once (`int_thr_mig` flag in the prefs). Before, it ran on every boot and an explicit `0` was never kept.

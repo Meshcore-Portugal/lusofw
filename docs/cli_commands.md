@@ -545,7 +545,7 @@ Refer to the node's manual for the correct settings to use.
 
 ### Routing
 
-**Note:** On every firmware version change, lusofw repeaters reset these settings to their firmware defaults, discarding any user-set values: `advert.interval`, `advert.loc.policy`, `flood.advert.interval` and `loop.detect`. `path.hash.mode` is reset at every boot. See [defaults migration](lusofw.md#defaults-migration).
+**Note:** On every firmware version change, lusofw repeaters reset these settings to their firmware defaults, discarding any user-set values: `advert.interval`, `advert.loc.policy`, `flood.advert.interval`, `flood.max`, `flood.max.advert`, `loop.detect` and `path.hash.mode`. The upgrade to 2026.11.1-rc5 also resets `cad`, `int.thresh` and, on SX1262 boards, `agc.reset.interval`, once. Values set after that upgrade stay. See [defaults migration](lusofw.md#defaults-migration).
 
 #### View or change this node's repeat flag
 **Usage:**
@@ -571,7 +571,7 @@ Refer to the node's manual for the correct settings to use.
   - `2`: 3 Byte hash size (16,777,216 unique ids)[21 max flood]
   - `3`: DO NOT USE (Reserved) 
 
-**Default:** `1` on repeaters (reset at every boot) and companions, `0` elsewhere
+**Default:** `2` on repeaters (reset on every version change), `1` on companions, `0` elsewhere
 
 **Note:** the 'path.hash.mode' sets the low-level ID/hash encoding size used when the repeater adverts. This setting has no impact on what packet ID/hash size this repeater forwards, all sizes should be forwarded on firmware >= 1.14. This feature was added in firmware 1.14
 
@@ -803,7 +803,7 @@ While the node receives valid packets it skips the reset, except for one every h
 **Parameters:**
 - `value`: Maximum flood hop count (0-64)
 
-**Default:** `64`
+**Default:** `32` on repeaters (reset on every version change), `64` elsewhere
 
 ---
 
@@ -829,7 +829,7 @@ While the node receives valid packets it skips the reset, except for one every h
 **Parameters:**
 - `value`: Maximum flood hop count (0-64) for an advert packet
 
-**Default:** `8`
+**Default:** `6` on repeaters (reset on every version change), `8` elsewhere
 
 ---
 

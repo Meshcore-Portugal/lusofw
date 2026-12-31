@@ -12,7 +12,7 @@ Build flag: none (always on for repeaters). Code: `src/lusofw/Defaults.cpp`.
 
 The repeater stores the firmware version it last booted in `/lusofw`. When the running version differs (including the first boot after flashing), it rewrites some preferences, saves them, stamps the new version and reboots once.
 
-These four settings are reset on every version change. Values you set with the CLI are lost on each upgrade:
+These seven settings are reset on every version change. Values you set with the CLI are lost on each upgrade:
 
 | Setting | Value after upgrade |
 |---|---|
@@ -20,8 +20,11 @@ These four settings are reset on every version change. Values you set with the C
 | `flood.advert.interval` | `23` |
 | `loop.detect` | `moderate` |
 | `advert.loc.policy` | `prefs` |
+| `path.hash.mode` | `2` (3-byte hashes) |
+| `flood.max` | `32` |
+| `flood.max.advert` | `6` |
 
-At every boot, `path.hash.mode` is set to `1` (2-byte hashes), and `txdelay`, `rxdelay` and `direct.txdelay` are set from the [stored tier](#repeater-tiers).
+At every boot, `txdelay`, `rxdelay` and `direct.txdelay` are set from the [stored tier](#repeater-tiers).
 
 These are one-shot migrations. They run once, when upgrading from an older version or on a fresh install:
 
@@ -29,8 +32,8 @@ These are one-shot migrations. They run once, when upgrading from an older versi
 |---|---|
 | 2026.7.1 | `af` set to `1.0`. |
 | 2026.9.1-rc4 | `radio_manual` latch inferred: set if `af` is not 1.0 or `tx` is not the board default. |
-| 2026.9.1 | `cad` turned off. `int.thresh` set to `auto` (255) if it was `0`. RX boosted gain turned on (SX1262/SX1268). The legacy `#portugal` region is removed. |
-| 2026.11.1-rc5 | `agc.reset.interval` set to `0` on SX1262 boards (see [AGC reset](#agc-reset)). |
+| 2026.9.1 | RX boosted gain turned on (SX1262/SX1268). The legacy `#portugal` region is removed. |
+| 2026.11.1-rc5 | `cad` turned off. `int.thresh` set to `auto` (255), replacing any saved value. `agc.reset.interval` set to `0` on SX1262 boards (see [AGC reset](#agc-reset)). |
 
 The companion firmware runs its own one-shot migration: the first time it loads prefs saved before this flag existed, an `int_thr` of `0` becomes `auto`. It then records `int_thr_mig` in the prefs, so a `0` set later stays off.
 
@@ -146,7 +149,7 @@ Build flag: `LUSOFW_RADIO_AUTO_THRESH`. Code: `src/lusofw/InterferenceAuto.h`. A
 
 `set int.thresh 255` or `set int.thresh auto` (shown as `auto`) sets the RSSI listen-before-talk threshold to 6 dB above the noise floor. Earlier builds used a table by spreading factor (8 to 16 dB). On the bench the floor jitter is the same at every SF, about 1 dB either side, so the table only made the check less sensitive at high SF. On an idle channel the samples stay within 2 dB of the floor, so 6 dB gave no false busy verdicts on the bench.
 
-Upstream's companion firmware stores `int.thresh` with a default of `0` (off). lusofw applies it and defaults it to `auto`. Repeaters get `auto` through the migration. Room server and sensor keep upstream's default of `0` but accept `255`.
+Upstream's companion firmware stores `int.thresh` with a default of `0` (off). lusofw applies it and defaults it to `auto`. Repeaters get `auto` once, through the [2026.11.1-rc5 migration](#defaults-migration), which replaces any saved value. Room server and sensor keep upstream's default of `0` but accept `255`.
 
 ### Busy-channel timeout
 
@@ -231,9 +234,9 @@ A receiver stuck at low gain can still hear a strong neighbour, so one reset run
 
 Upstream ships `loop.detect` at `minimal`. lusofw sets it to `moderate` on every version change. Moderate stops forwarding a flood packet whose path already contains the repeater's own hash twice (1-byte hashes) or once (2- and 3-byte hashes).
 
-## 2-byte path hashes
+## Path hashes
 
-Upstream repeaters use 1-byte path hashes (`path.hash.mode 0`). lusofw uses 2 bytes (`path.hash.mode 1`) on repeaters, which cuts false matches between repeaters that share a first key byte. Companion firmware also defaults to 2 bytes on a fresh install. Companions that already saved prefs keep their stored value, which the app can change.
+Upstream repeaters use 1-byte path hashes (`path.hash.mode 0`). lusofw sets repeaters to 3 bytes (`path.hash.mode 2`) on every version change, which cuts false matches between repeaters whose keys start with the same bytes. A 64-byte path then holds at most 21 hops. Companion firmware defaults to 2 bytes on a fresh install. Companions that already saved prefs keep their stored value, which the app can change.
 
 ## Per-type forwarding filter
 

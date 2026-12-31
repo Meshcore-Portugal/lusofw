@@ -24,8 +24,11 @@ Compared with the upstream MeshCore release that lusofw is based on. Values are 
 | [`advert.interval`](docs/lusofw.md#smart-adverts) | `1` (zero-hop advert every 2 min) | `0` (off) | repeater | every upgrade |
 | [`flood.advert.interval`](docs/lusofw.md#smart-adverts) | `47` h, counted from boot | `23`: one fixed slot per node in a 23 h UTC window | repeater | every upgrade |
 | [`loop.detect`](docs/lusofw.md#loop-detection) | `minimal` | `moderate` | repeater | every upgrade |
-| [`path.hash.mode`](docs/lusofw.md#2-byte-path-hashes) | `0` (1 byte) | `1` (2 bytes) | repeater, companion | repeater: every boot. Companion: fresh install |
-| [`int.thresh`](docs/lusofw.md#interference-threshold-auto-mode) | `0` (off) | `auto` (6 dB over the median floor) | repeater, companion | once |
+| [`path.hash.mode`](docs/lusofw.md#path-hashes) | `0` (1 byte) | repeater: `2` (3 bytes). Companion: `1` (2 bytes) | repeater, companion | repeater: every upgrade. Companion: fresh install |
+| [`flood.max`](docs/lusofw.md#defaults-migration) | `64` | `32` | repeater | every upgrade |
+| [`flood.max.advert`](docs/lusofw.md#defaults-migration) | `8` | `6` | repeater | every upgrade |
+| [`int.thresh`](docs/lusofw.md#interference-threshold-auto-mode) | `0` (off) | `auto` (6 dB over the median floor). On repeaters, replaces any older saved value | repeater, companion | once |
+| [`cad`](docs/lusofw.md#defaults-migration) | `off` | `off`; clears an older saved value | repeater | once |
 | [`agc.reset.interval`](docs/lusofw.md#agc-reset) | `0` (off) | `0`; clears an older saved value | repeater, SX1262 boards | once |
 | [`af` / duty cycle](docs/lusofw.md#radio-regulation) | `1.0` (50%) | `9.0` (10%) when located in Europe | repeater | until set by hand |
 | [`tx` power](docs/lusofw.md#radio-regulation) | board default | capped at 27, 14 or 10 dBm by EU sub-band | repeater | until set by hand |
@@ -37,7 +40,7 @@ Compared with the upstream MeshCore release that lusofw is based on. Values are 
 
 "Every upgrade" means the value is reset on each firmware version change and anything you set by hand is lost. "Once" means a one-shot migration; your later changes stick. See [defaults migration](docs/lusofw.md#defaults-migration).
 
-Hardware listen-before-talk (`cad`) is off in both firmwares. The RS232 and ESP-NOW bridges come from upstream. The nRF52 wireless bridge is a port of an upstream PR, merged after v1.19.0.
+The RS232 and ESP-NOW bridges come from upstream. The nRF52 wireless bridge is a port of an upstream PR, merged after v1.19.0.
 
 ### Added behaviour
 
