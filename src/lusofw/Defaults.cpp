@@ -1,4 +1,5 @@
 #include "Defaults.h"
+#include "InterferenceAuto.h"
 #include "RepeaterRole.h"
 
 #include <MeshCore.h>
@@ -72,7 +73,7 @@ bool LusoDefaults::applyDefaults(NodePrefs &prefs, RegionMap &region_map, FILESY
 
   if (versionLessThan(version, "2026.11.1-rc5")) {
     prefs.cad_enabled = 0;              // no hardware CAD before TX
-    prefs.interference_threshold = 255; // auto, also replaces a value set by hand
+    prefs.interference_threshold = InterferenceAuto::AUTO; // also replaces a value set by hand
 
 #if defined(USE_SX1262)
     // The old FAQ advice was agc.reset.interval 4. SX1262 has the AGC lockup fix, so the periodic
