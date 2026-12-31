@@ -89,11 +89,12 @@ TEST(Defaults, StoredTierRepairsDelaysAtBoot) {
   EXPECT_FLOAT_EQ(prefs.direct_tx_delay_factor, 0.4f);
 }
 
-TEST(Defaults, PathHashModeSetAtBoot) {
+// Reset on upgrade only: a value set by hand survives a normal boot.
+TEST(Defaults, PathHashModeKeptAtBoot) {
   NodePrefs prefs = MakePrefs();
   prefs.path_hash_mode = 0;
   LusoDefaults::applyBootDefaults(prefs);
-  EXPECT_EQ(prefs.path_hash_mode, 1);
+  EXPECT_EQ(prefs.path_hash_mode, 0);
 }
 
 TEST(Defaults, BaselineOnFreshInstall) {
@@ -105,9 +106,36 @@ TEST(Defaults, BaselineOnFreshInstall) {
   EXPECT_EQ(prefs.advert_interval, 0);
   EXPECT_EQ(prefs.flood_advert_interval, 23);
   EXPECT_EQ(prefs.loop_detect, LOOP_DETECT_MODERATE);  // 5dc588d5
-  EXPECT_EQ(prefs.cad_enabled, 0);  // a9aa006b: CAD off below 2026.9.1
+  EXPECT_EQ(prefs.path_hash_mode, 2);  // 3 bytes
+  EXPECT_EQ(prefs.flood_max, 32);
+  EXPECT_EQ(prefs.flood_max_advert, 6);
+  EXPECT_EQ(prefs.cad_enabled, 0);
   EXPECT_EQ(prefs.advert_loc_policy, ADVERT_LOC_PREFS);
   EXPECT_EQ(prefs.radio_manual, 0);  // pristine prefs do not latch
+}
+
+// One-shot: CAD goes off on upgrade, `set cad on` after that stays.
+TEST(Defaults, CadOffOnce) {
+  TransportKeyStore tks; RegionMap rm(tks); FILESYSTEM fs;
+  NodePrefs prefs = MakePrefs();
+  prefs.cad_enabled = 1;
+  EXPECT_TRUE(LusoDefaults::applyDefaults(prefs, rm, &fs, "2026.11.1-rc4"));
+  EXPECT_EQ(prefs.cad_enabled, 0);
+  prefs.cad_enabled = 1;
+  EXPECT_TRUE(LusoDefaults::applyDefaults(prefs, rm, &fs, "2026.11.1-rc5"));
+  EXPECT_EQ(prefs.cad_enabled, 1);
+}
+
+// One-shot: any older value becomes auto on upgrade, a value set after that stays.
+TEST(Defaults, InterferenceThresholdAutoOnce) {
+  TransportKeyStore tks; RegionMap rm(tks); FILESYSTEM fs;
+  NodePrefs prefs = MakePrefs();
+  prefs.interference_threshold = 14;
+  EXPECT_TRUE(LusoDefaults::applyDefaults(prefs, rm, &fs, "2026.11.1-rc4"));
+  EXPECT_EQ(prefs.interference_threshold, 255);
+  prefs.interference_threshold = 0;
+  EXPECT_TRUE(LusoDefaults::applyDefaults(prefs, rm, &fs, "2026.11.1-rc5"));
+  EXPECT_EQ(prefs.interference_threshold, 0);
 }
 
 // One-shot: the old FAQ value goes away on upgrade, a value set after that stays.

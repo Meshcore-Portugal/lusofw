@@ -64,7 +64,7 @@ public:
   uint8_t default_scope_key[16];
   float tz_offset = 0;
   float adc_multiplier = 0;   // battery ADC multiplier, 0 = board default
-  uint8_t int_thr_mig = 1;  // lusofw: 0 = one-shot int_thr 0 -> auto migration still pending
+  uint8_t int_thr_mig = 2;  // lusofw: radio migrations done. 1 = int_thr 0 -> auto, 2 = 2026.11.1-rc5 reset
 #ifdef ENABLE_WIFI_INTERFACE
   #ifndef WIFI_SSID
     #define WIFI_SSID ""
@@ -108,6 +108,22 @@ public:
   uint8_t ui_gps_action = 0;
 #endif
 #endif
+
+  // [lusofw] One-shot radio defaults: the repeater's 2026.11.1-rc5 step in LusoDefaults, plus 2-byte path hashes.
+  // Returns true if the prefs changed and must be saved.
+  bool migrateRadioDefaults() {
+    if (int_thr_mig >= 2) return false;
+    path_hash_mode = 1;   // 2 bytes
+    cad_enabled = 0;
+#if defined(LUSOFW_RADIO_AUTO_THRESH)
+    interference_threshold = InterferenceAuto::AUTO;
+#endif
+#if defined(USE_SX1262)
+    agc_reset_interval = 0;
+#endif
+    int_thr_mig = 2;
+    return true;
+  }
 
 private:
   class RadioPrefs : public CommonRadioPrefs {

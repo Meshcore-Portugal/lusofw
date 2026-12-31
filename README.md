@@ -24,9 +24,12 @@ Compared with the upstream MeshCore release that lusofw is based on. Values are 
 | [`advert.interval`](docs/lusofw.md#smart-adverts) | `1` (zero-hop advert every 2 min) | `0` (off) | repeater | every upgrade |
 | [`flood.advert.interval`](docs/lusofw.md#smart-adverts) | `47` h, counted from boot | `23`: one fixed slot per node in a 23 h UTC window | repeater | every upgrade |
 | [`loop.detect`](docs/lusofw.md#loop-detection) | `minimal` | `moderate` | repeater | every upgrade |
-| [`path.hash.mode`](docs/lusofw.md#2-byte-path-hashes) | `0` (1 byte) | `1` (2 bytes) | repeater, companion | repeater: every boot. Companion: fresh install |
-| [`int.thresh`](docs/lusofw.md#interference-threshold-auto-mode) | `0` (off) | `auto` (6 dB over the median floor) | repeater, companion | once |
-| [`agc.reset.interval`](docs/lusofw.md#agc-reset) | `0` (off) | `0`; clears an older saved value | repeater, SX1262 boards | once |
+| [`path.hash.mode`](docs/lusofw.md#path-hashes) | `0` (1 byte) | repeater: `2` (3 bytes). Companion: `1` (2 bytes) | repeater, companion | repeater: every upgrade. Companion: once |
+| [`flood.max`](docs/lusofw.md#defaults-migration) | `64` | `32` | repeater | every upgrade |
+| [`flood.max.advert`](docs/lusofw.md#defaults-migration) | `8` | `6` | repeater | every upgrade |
+| [`int.thresh`](docs/lusofw.md#interference-threshold-auto-mode) | `0` (off) | `auto` (6 dB over the median floor). Replaces any older saved value | repeater, companion | once |
+| [`cad`](docs/lusofw.md#defaults-migration) | `off` | `off`; clears an older saved value | repeater, companion | once |
+| [`agc.reset.interval`](docs/lusofw.md#agc-reset) | `0` (off) | `0`; clears an older saved value | repeater, companion (SX1262 boards) | once |
 | [`af` / duty cycle](docs/lusofw.md#radio-regulation) | `1.0` (50%) | `9.0` (10%) when located in Europe | repeater | until set by hand |
 | [`tx` power](docs/lusofw.md#radio-regulation) | board default | capped at 27, 14 or 10 dBm by EU sub-band | repeater | until set by hand |
 | [`txdelay` / `rxdelay` / `direct.txdelay`](docs/lusofw.md#repeater-tiers) | 0.5 / 0.0 / 0.3 | tier 3: 0.3 / 3.0 / 0.1 for nodes with no stored tier | repeater | every boot |
@@ -37,7 +40,7 @@ Compared with the upstream MeshCore release that lusofw is based on. Values are 
 
 "Every upgrade" means the value is reset on each firmware version change and anything you set by hand is lost. "Once" means a one-shot migration; your later changes stick. See [defaults migration](docs/lusofw.md#defaults-migration).
 
-Hardware listen-before-talk (`cad`) is off in both firmwares. The RS232 and ESP-NOW bridges come from upstream. The nRF52 wireless bridge is a port of an upstream PR, merged after v1.19.0.
+The RS232 and ESP-NOW bridges come from upstream. The nRF52 wireless bridge is a port of an upstream PR, merged after v1.19.0.
 
 ### Added behaviour
 
@@ -50,7 +53,7 @@ Hardware listen-before-talk (`cad`) is off in both firmwares. The RS232 and ESP-
 | [Mobile repeater filter](docs/lusofw.md#mobile-repeater-filter) | Does not relay flood adverts from repeater keys starting `0x01` | repeater |
 | [Packet filter](docs/packet_filter.md) | `set filter <type> deny [flood\|direct]`, `hops <n>` or `rate <soft> <hard>`: per payload type, never relay it, cap the hops of its floods, or allow flood bursts up to a per-period quota. Direct private messages and their ACKs always pass. Off until `set packet.filter on`. `get filter.stats` and the app's telemetry tab show what was dropped and why. More info: [full guide](docs/packet_filter.md), [comparison with upstream](docs/lusofw.md#per-type-forwarding-filter) | repeater |
 | [Path hash hop limits](docs/packet_filter.md#hop-limits-by-path-hash-size) | `set flood.max.hash1 <n>` (also `hash2`, `hash3`) caps the hops of flood packets by the hash size of their path. More info: [full guide](docs/packet_filter.md#hop-limits-by-path-hash-size), [comparison with upstream](docs/lusofw.md#per-type-forwarding-filter) | repeater, room server |
-| [Unknown neighbour filter](docs/packet_filter.md#unknown-neighbours) | `set filter.unknown deny` or `rate <soft> <hard>` blocks or limits floods whose last hop is not in the neighbour list. With `filter.unknown.strict on` it also applies while the list is empty. Off by default, and needs `set packet.filter on` | repeater |
+| [Unknown neighbour filter](docs/packet_filter.md#unknown-neighbours) (preview, unstable) | `set filter.unknown deny` or `rate <soft> <hard>` blocks or limits floods whose last hop is not in the neighbour list. With `filter.unknown.strict on` it also applies while the list is empty. Off by default, and needs `set packet.filter on` | repeater |
 | [Network time](docs/lusofw.md#network-time) | Sets the clock from a trusted, replay-protected timekeeper | repeater |
 | [Repeater tiers](docs/lusofw.md#repeater-tiers) | `set tier 0-3` sets the three delay factors for the site | repeater |
 | [Duty-cycle window](docs/lusofw.md#duty-cycle-window) | Airtime in any 1 h window stays within the duty cycle; upstream allowed about twice the limit. `set dutycycle` accepts 10-100%. The last 10% of the limit is kept for the node's own packets and direct packets (`set dutycycle.reserve <0-50>`) | all |
