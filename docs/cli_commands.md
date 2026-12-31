@@ -931,7 +931,7 @@ The counters live in RAM: `clear stats` resets them, and so does a reboot.
 
 ---
 
-#### Filter floods from unknown neighbours (repeater)
+#### [Preview, unstable] Filter floods from unknown neighbours (repeater)
 **Usage:**
 - `get filter.unknown`
 - `set filter.unknown off`

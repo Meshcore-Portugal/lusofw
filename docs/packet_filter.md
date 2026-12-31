@@ -261,6 +261,8 @@ The repeater then relays 1-byte floods only while fewer than 3 repeaters have re
 
 ## Unknown neighbours
 
+> **Preview, unstable.** `filter.unknown` has known problems ([#73](https://github.com/Meshcore-Portugal/lusofw/issues/73), [#74](https://github.com/Meshcore-Portugal/lusofw/issues/74), [#75](https://github.com/Meshcore-Portugal/lusofw/issues/75)), and its commands and behaviour may change in any release. Do not use `deny` on a repeater that others depend on.
+
 ```
 set filter.unknown rate 5 20
 set packet.filter on
