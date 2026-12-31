@@ -200,6 +200,8 @@ void DataStore::loadPrefs(NodePrefs& prefs) {
     }
   } else if (_fs->exists("/new_prefs")) {
     loadPrefsInt("/new_prefs", prefs);
+    prefs.int_thr_mig = 0;                  // this format predates the flag
+    prefs.migrateRadioDefaults();
     if (savePrefs(prefs) ) {                // save to new format
       //_fs->remove("/new_prefs"); // remove old
     }

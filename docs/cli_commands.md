@@ -571,7 +571,7 @@ Refer to the node's manual for the correct settings to use.
   - `2`: 3 Byte hash size (16,777,216 unique ids)[21 max flood]
   - `3`: DO NOT USE (Reserved) 
 
-**Default:** `2` on repeaters (reset on every version change), `1` on companions, `0` elsewhere
+**Default:** `2` on repeaters (reset on every version change), `1` on companions (set once, when upgrading from a version older than 2026.11.1-rc5), `0` elsewhere
 
 **Note:** the 'path.hash.mode' sets the low-level ID/hash encoding size used when the repeater adverts. This setting has no impact on what packet ID/hash size this repeater forwards, all sizes should be forwarded on firmware >= 1.14. This feature was added in firmware 1.14
 

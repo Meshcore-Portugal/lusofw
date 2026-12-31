@@ -35,7 +35,7 @@ These are one-shot migrations. They run once, when upgrading from an older versi
 | 2026.9.1 | RX boosted gain turned on (SX1262/SX1268). The legacy `#portugal` region is removed. |
 | 2026.11.1-rc5 | `cad` turned off. `int.thresh` set to `auto` (255), replacing any saved value. `agc.reset.interval` set to `0` on SX1262 boards (see [AGC reset](#agc-reset)). |
 
-The companion firmware does not store its version in `/lusofw`, but it applies the radio changes of the 2026.11.1-rc5 row once, the first time it loads older prefs. The code is `migrateRadioDefaults()` in `src/helpers/CompanionNodePrefs.h`. It then saves `int_thr_mig:2` in the prefs, so values you set later stay. The other settings in the tables above do not change on a companion.
+The companion firmware does not store its version in `/lusofw`, but it applies the radio changes of the 2026.11.1-rc5 row once, the first time it loads older prefs. The same step sets `path.hash.mode` to `1` (2-byte hashes). The code is `migrateRadioDefaults()` in `src/helpers/CompanionNodePrefs.h`. It then saves `int_thr_mig:2` in the prefs, so values you set later stay. The other settings in the tables above do not change on a companion.
 
 ## Repeater tiers
 
@@ -236,7 +236,7 @@ Upstream ships `loop.detect` at `minimal`. lusofw sets it to `moderate` on every
 
 ## Path hashes
 
-Upstream repeaters use 1-byte path hashes (`path.hash.mode 0`). lusofw sets repeaters to 3 bytes (`path.hash.mode 2`) on every version change, which cuts false matches between repeaters whose keys start with the same bytes. A 64-byte path then holds at most 21 hops. Companion firmware defaults to 2 bytes on a fresh install. Companions that already saved prefs keep their stored value, which the app can change.
+Upstream repeaters use 1-byte path hashes (`path.hash.mode 0`). lusofw sets repeaters to 3 bytes (`path.hash.mode 2`) on every version change, which cuts false matches between repeaters whose keys start with the same bytes. A 64-byte path then holds at most 21 hops. Companions use 2 bytes (`path.hash.mode 1`). The [2026.11.1-rc5 migration](#defaults-migration) sets this once and replaces any saved value. The app can change it after that.
 
 ## Per-type forwarding filter
 

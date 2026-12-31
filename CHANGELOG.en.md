@@ -59,7 +59,7 @@ main@a2921870ce519bc05db29e1a8aa6d717ba19624c
 - CLI: `set dutycycle` accepts only 10-100%. On reboot, the firmware silently raised values below 10% to 10% (`af` 9). At 1%, packets expired in the queue (60 s) before they could be sent.
 - REPEATER: The 2026.9.1 migration now also turns on RX boosted gain on the SX1262 and SX1268 boards where it was skipped: Xiao S3, Tenstar C3, Nibble Zero Connect, R1 Neo, Heltec MeshPocket V2, GAT562, LilyGo T-Beam 1W, Generic E22 and Meshadventurer. Nodes already running 2026.9.1 or later keep their saved value.
 - REPEATER: On a fresh install, tier 3 is applied after the defaults migration. Before, the 2026.7.1 migration restored the upstream delays and `get tier` reported `3` with the wrong values. Nodes already affected are corrected automatically at boot, according to the stored tier.
-- CLIENT: Restored 2-byte path hashes (`path_hash_mode=1`) as the default on fresh installs, as announced in 2026.7.1. The default was lost when the companion prefs were rewritten. Companions with saved prefs keep their current value.
+- CLIENT: Restored 2-byte path hashes (`path_hash_mode=1`) as the default on fresh installs, as announced in 2026.7.1. The default was lost when the companion prefs were rewritten. On companions with saved prefs, the upgrade sets this value once and replaces the old one. A value set after the upgrade stays.
 - LILYGO T-LORA V2.1-1.6: Removed the user button (`PIN_USER_BTN`, GPIO0), which this board does not have. A floating GPIO0 could be read as a long press and power off the repeater (`Powering Off`) right after boot.
 
 #### Build and configuration

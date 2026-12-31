@@ -24,7 +24,7 @@ Compared with the upstream MeshCore release that lusofw is based on. Values are 
 | [`advert.interval`](docs/lusofw.md#smart-adverts) | `1` (zero-hop advert every 2 min) | `0` (off) | repeater | every upgrade |
 | [`flood.advert.interval`](docs/lusofw.md#smart-adverts) | `47` h, counted from boot | `23`: one fixed slot per node in a 23 h UTC window | repeater | every upgrade |
 | [`loop.detect`](docs/lusofw.md#loop-detection) | `minimal` | `moderate` | repeater | every upgrade |
-| [`path.hash.mode`](docs/lusofw.md#path-hashes) | `0` (1 byte) | repeater: `2` (3 bytes). Companion: `1` (2 bytes) | repeater, companion | repeater: every upgrade. Companion: fresh install |
+| [`path.hash.mode`](docs/lusofw.md#path-hashes) | `0` (1 byte) | repeater: `2` (3 bytes). Companion: `1` (2 bytes) | repeater, companion | repeater: every upgrade. Companion: once |
 | [`flood.max`](docs/lusofw.md#defaults-migration) | `64` | `32` | repeater | every upgrade |
 | [`flood.max.advert`](docs/lusofw.md#defaults-migration) | `8` | `6` | repeater | every upgrade |
 | [`int.thresh`](docs/lusofw.md#interference-threshold-auto-mode) | `0` (off) | `auto` (6 dB over the median floor). Replaces any older saved value | repeater, companion | once |

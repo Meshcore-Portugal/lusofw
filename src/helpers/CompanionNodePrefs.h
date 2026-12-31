@@ -109,10 +109,11 @@ public:
 #endif
 #endif
 
-  // [lusofw] One-shot radio defaults, same as the repeater's 2026.11.1-rc5 step in LusoDefaults.
+  // [lusofw] One-shot radio defaults: the repeater's 2026.11.1-rc5 step in LusoDefaults, plus 2-byte path hashes.
   // Returns true if the prefs changed and must be saved.
   bool migrateRadioDefaults() {
     if (int_thr_mig >= 2) return false;
+    path_hash_mode = 1;   // 2 bytes
     cad_enabled = 0;
 #if defined(LUSOFW_RADIO_AUTO_THRESH)
     interference_threshold = InterferenceAuto::AUTO;

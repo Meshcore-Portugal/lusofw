@@ -57,7 +57,7 @@ main@a2921870ce519bc05db29e1a8aa6d717ba19624c
 - CLI: `set dutycycle` aceita apenas 10-100%. No reinício, o firmware limitava sem aviso os valores abaixo de 10% a 10% (`af` 9). A 1%, os pacotes expiravam na fila (60 s) antes de poderem ser enviados.
 - REPETIDOR: A migração de 2026.9.1 passa a ligar o RX boosted gain também nas placas SX1262 e SX1268 em que era ignorada: Xiao S3, Tenstar C3, Nibble Zero Connect, R1 Neo, Heltec MeshPocket V2, GAT562, LilyGo T-Beam 1W, Generic E22 e Meshadventurer. Os nós que já correm a 2026.9.1 ou posterior mantêm o valor guardado.
 - REPETIDOR: Numa instalação nova, o tier 3 é aplicado depois da migração de predefinições. Antes, a migração de 2026.7.1 repunha os atrasos do upstream e o `get tier` reportava `3` com valores errados. Os nós já afectados são corrigidos automaticamente no arranque, de acordo com o tier guardado.
-- CLIENTE: Repostos os hashes de caminho de 2 bytes (`path_hash_mode=1`) como predefinição em instalações novas, conforme anunciado na 2026.7.1. A predefinição perdeu-se na reescrita dos prefs do companion. Os companions com prefs guardados mantêm o valor actual.
+- CLIENTE: Repostos os hashes de caminho de 2 bytes (`path_hash_mode=1`) como predefinição em instalações novas, conforme anunciado na 2026.7.1. A predefinição perdeu-se na reescrita dos prefs do companion. Nos companions com prefs guardados, a actualização define este valor uma única vez e substitui o anterior. Um valor definido depois da actualização mantém-se.
 - LILYGO T-LORA V2.1-1.6: Removido o botão de utilizador (`PIN_USER_BTN`, GPIO0), inexistente nesta placa. Um GPIO0 flutuante podia ser lido como pressão longa e desligar o repetidor (`Powering Off`) logo após o arranque.
 
 #### Build e Configuração

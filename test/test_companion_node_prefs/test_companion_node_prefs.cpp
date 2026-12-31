@@ -114,10 +114,11 @@ static bool loadAndMigrate(NodePrefs& prefs, const char* text) {
 }
 
 TEST(CompanionNodePrefs, RadioDefaultsMigrateOnce) {
-  for (const char* text : {"{radio:{cad:1,int_thr:14,agc_int:1}}",                   // before the flag
-                           "{radio:{cad:1,int_thr:0,agc_int:1},int_thr_mig:1}"}) {   // older migration done
+  for (const char* text : {"{radio:{cad:1,int_thr:14,agc_int:1,hash_mode:0}}",                   // before the flag
+                           "{radio:{cad:1,int_thr:0,agc_int:1,hash_mode:2},int_thr_mig:1}"}) {   // older migration done
     NodePrefs prefs;
     EXPECT_TRUE(loadAndMigrate(prefs, text));
+    EXPECT_EQ(1, prefs.path_hash_mode);
     EXPECT_EQ(0, prefs.cad_enabled);
 #if defined(LUSOFW_RADIO_AUTO_THRESH)
     EXPECT_EQ(255, prefs.interference_threshold);
@@ -129,6 +130,7 @@ TEST(CompanionNodePrefs, RadioDefaultsMigrateOnce) {
 #endif
 
     // Values set after the migration survive a reboot.
+    prefs.path_hash_mode = 2;
     prefs.cad_enabled = 1;
     prefs.interference_threshold = 0;
     prefs.agc_reset_interval = 2;
@@ -136,6 +138,7 @@ TEST(CompanionNodePrefs, RadioDefaultsMigrateOnce) {
     ASSERT_TRUE(prefs.saveSerial(output));
     NodePrefs again;
     EXPECT_FALSE(loadAndMigrate(again, output.text().c_str()));
+    EXPECT_EQ(2, again.path_hash_mode);
     EXPECT_EQ(1, again.cad_enabled);
     EXPECT_EQ(0, again.interference_threshold);
     EXPECT_EQ(2, again.agc_reset_interval);
