@@ -72,6 +72,7 @@ namespace PacketFilter {
     HASH1,    // flood.max.hash1
     HASH2,    // flood.max.hash2
     HASH3,    // flood.max.hash3
+    UNKNOWN,  // filter.unknown: the last hop is not a known neighbour
   };
 
   static const char* reasonName(Reason r) {
@@ -83,6 +84,7 @@ namespace PacketFilter {
       case Reason::HASH1: return "hash1";
       case Reason::HASH2: return "hash2";
       case Reason::HASH3: return "hash3";
+      case Reason::UNKNOWN: return "unknown";
       default:            return "none";
     }
   }
@@ -148,6 +150,7 @@ namespace PacketFilter {
     uint32_t passed = 0;         // type-filter evaluations that let the packet through
     uint32_t deny = 0, hops = 0, pace = 0, hard = 0;   // type-filter drops, by rule
     uint32_t hash[3] = {};       // flood.max.hash1..3 drops
+    uint32_t unk_passed = 0, unk_dropped = 0;   // filter.unknown decisions
     uint32_t type_passed[NUM_TYPES] = {};
     uint32_t type_dropped[NUM_TYPES] = {};
     // the most recent forwarding drop: what, why, how many hops, when (millis)
@@ -173,6 +176,7 @@ namespace PacketFilter {
         case Reason::HASH1: hash[0]++; break;
         case Reason::HASH2: hash[1]++; break;
         case Reason::HASH3: hash[2]++; break;
+        case Reason::UNKNOWN: unk_dropped++; break;
         default: return;
       }
       has_last = true;
@@ -232,6 +236,38 @@ namespace PacketFilter {
     uint8_t soft = 0;  // floods per period repeated at once (the burst)
     uint8_t hard = 0;  // max floods per period; 0 = no quota
   };
+
+  // ---- unknown neighbours (`set filter.unknown`) ----
+  // The rule is a Rule that uses only deny, soft and hard.
+
+  static bool isActive(const Rule& rule) { return rule.deny != DENY_NONE || rule.hard > 0; }
+
+  // Parses "off", "deny" or "rate <soft> <hard>" ("rate 0 0" = off).
+  // \returns  false on anything else, with `rule` unchanged
+  static bool parseUnknown(const char* args, Rule& rule) {
+    Rule r;
+    if (strcmp(args, "deny") == 0) {
+      r.deny = DENY_ALL;
+    } else if (strncmp(args, "rate ", 5) == 0) {
+      int limits[2];
+      if (!parseNumbers(&args[5], limits, 2) || limits[0] > limits[1] || limits[1] > 255) return false;
+      r.soft = limits[0];
+      r.hard = limits[1];
+    } else if (strcmp(args, "off") != 0) {
+      return false;
+    }
+    rule = r;
+    return true;
+  }
+
+  // The path hash (getPathHashSize() bytes) of the repeater that transmitted this flood to us.
+  // NULL when the packet does not say: an empty path (heard from its sender), or a direct
+  // packet, whose path lists only the hops ahead.
+  static const uint8_t* lastHop(const mesh::Packet* pkt) {
+    const uint8_t n = pkt->getPathHashCount();
+    if (!pkt->isRouteFlood() || n == 0) return NULL;
+    return &pkt->path[(n - 1) * pkt->getPathHashSize()];
+  }
 
   class Window {
   public:
@@ -296,13 +332,20 @@ namespace PacketFilter {
   // The per-type policy. Rules and the switch come from NodePrefs; the counters are RAM-only.
   class Policy {
     Window _win[NUM_TYPES];
+    Window _unknown;   // one quota shared by all unknown neighbours
 
-    Reason evaluate(const Rule* rules, uint8_t type, uint16_t period_s, const mesh::Packet* pkt, uint32_t now) {
-      const Rule& r = rules[type];
+    // the part of a rule that does not depend on the quota
+    static Reason fixedDrop(const Rule& r, const mesh::Packet* pkt) {
       if (pkt->isRouteDirect()) return (r.deny & DENY_DIRECT) ? Reason::DENY : Reason::NONE;
       if (r.deny & DENY_FLOOD) return Reason::DENY;
       if (r.max_hops != NO_HOP_CAP && pkt->getPathHashCount() >= r.max_hops) return Reason::HOPS;
-      if (r.hard == 0) return Reason::NONE;
+      return Reason::NONE;
+    }
+
+    Reason evaluate(const Rule* rules, uint8_t type, uint16_t period_s, const mesh::Packet* pkt, uint32_t now) {
+      const Rule& r = rules[type];
+      Reason drop = fixedDrop(r, pkt);
+      if (drop != Reason::NONE || pkt->isRouteDirect() || r.hard == 0) return drop;
       Window& w = _win[type];
       if (w.admit(r.soft, r.hard, period_s, now)) return Reason::NONE;
       return w.full(r.hard) ? Reason::HARD : Reason::PACE;
@@ -325,6 +368,18 @@ namespace PacketFilter {
         return true;
       }
       stats.noteDrop(type, drop, pkt->getPathHashCount(), now);
+      return false;
+    }
+
+    // Decide whether a flood whose last hop is not a known neighbour may be repeated, and count it.
+    // A packet that `deny` or `hops` of its type drops anyway is left to allow(), so it uses no quota here.
+    bool allowUnknown(const Rule& rule, const Rule* type_rules, uint16_t period_s, const mesh::Packet* pkt, uint32_t now) {
+      if (!isActive(rule) || fixedDrop(type_rules[pkt->getPayloadType()], pkt) != Reason::NONE) return true;
+      if (rule.deny == DENY_NONE && _unknown.admit(rule.soft, rule.hard, period_s, now)) {
+        stats.unk_passed++;
+        return true;
+      }
+      stats.noteDrop(pkt->getPayloadType(), Reason::UNKNOWN, pkt->getPathHashCount(), now);
       return false;
     }
   };

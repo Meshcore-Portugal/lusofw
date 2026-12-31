@@ -22,6 +22,10 @@ class LusoDefaults {
   // install has no legacy region to retire.
   static bool applyDefaults(NodePrefs& prefs, RegionMap& region_map, FILESYSTEM* fs, const char* version);
 
+  // Applies the defaults that hold on every boot, not only on a version change.
+  // Call after applyDefaults(), which may rewrite the delay factors.
+  static void applyBootDefaults(NodePrefs& prefs);
+
   // Reads the previously-recorded firmware version string from the filesystem.
   // Empty string if none recorded yet (first boot).
   static void readVersion(FILESYSTEM* fs, char* buf, size_t bufLen);

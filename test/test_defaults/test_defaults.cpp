@@ -13,7 +13,6 @@
 
 #define private public  // test access to LusoDefaults::versionLessThan
 #include <lusofw/Defaults.h>
-#include <lusofw/RepeaterRole.h>
 #undef private
 
 #ifndef LORA_TX_POWER
@@ -61,19 +60,41 @@ TEST(Defaults, VersionOrdering) {
   }
 }
 
-// MyMesh::begin order: applyDefaults first, then tier 3 for nodes with no
-// stored tier, so a fresh install runs tier 3 delays, not upstream ones.
+// MyMesh::begin order: applyDefaults first, then the stored tier, or tier 3 for
+// nodes with no stored tier, so a fresh install runs tier 3 delays, not upstream ones.
 TEST(Defaults, FreshInstallTierAppliedAfterDefaults) {
   TransportKeyStore tks;
   RegionMap rm(tks);
   FILESYSTEM fs;
   NodePrefs prefs = MakePrefs();
   ASSERT_TRUE(LusoDefaults::applyDefaults(prefs, rm, &fs, ""));
-  if (prefs.role > 3) RepeaterRole::apply(prefs, 3);
+  LusoDefaults::applyBootDefaults(prefs);
   EXPECT_EQ(prefs.role, 3);
   EXPECT_FLOAT_EQ(prefs.tx_delay_factor, 0.3f);
   EXPECT_FLOAT_EQ(prefs.rx_delay_base, 3.0f);
   EXPECT_FLOAT_EQ(prefs.direct_tx_delay_factor, 0.1f);
+}
+
+// Fresh installs before 2026.11.1-rc3 stored a tier but ran upstream delays.
+TEST(Defaults, StoredTierRepairsDelaysAtBoot) {
+  NodePrefs prefs = MakePrefs();
+  prefs.role = 2;
+  prefs.tx_delay_factor = 0.5f;
+  prefs.rx_delay_base = 0.0f;
+  prefs.direct_tx_delay_factor = 0.3f;
+  LusoDefaults::applyBootDefaults(prefs);
+  EXPECT_EQ(prefs.role, 2);
+  EXPECT_FLOAT_EQ(prefs.tx_delay_factor, 0.8f);
+  EXPECT_FLOAT_EQ(prefs.rx_delay_base, 3.0f);
+  EXPECT_FLOAT_EQ(prefs.direct_tx_delay_factor, 0.4f);
+}
+
+// Reset on upgrade only: a value set by hand survives a normal boot.
+TEST(Defaults, PathHashModeKeptAtBoot) {
+  NodePrefs prefs = MakePrefs();
+  prefs.path_hash_mode = 0;
+  LusoDefaults::applyBootDefaults(prefs);
+  EXPECT_EQ(prefs.path_hash_mode, 0);
 }
 
 TEST(Defaults, BaselineOnFreshInstall) {
@@ -84,11 +105,49 @@ TEST(Defaults, BaselineOnFreshInstall) {
   EXPECT_TRUE(LusoDefaults::applyDefaults(prefs, rm, &fs, ""));
   EXPECT_EQ(prefs.advert_interval, 0);
   EXPECT_EQ(prefs.flood_advert_interval, 23);
-  EXPECT_EQ(prefs.path_hash_mode, 1);
   EXPECT_EQ(prefs.loop_detect, LOOP_DETECT_MODERATE);  // 5dc588d5
-  EXPECT_EQ(prefs.cad_enabled, 0);  // a9aa006b: CAD off below 2026.9.1
+  EXPECT_EQ(prefs.path_hash_mode, 2);  // 3 bytes
+  EXPECT_EQ(prefs.flood_max, 32);
+  EXPECT_EQ(prefs.flood_max_advert, 6);
+  EXPECT_EQ(prefs.cad_enabled, 0);
   EXPECT_EQ(prefs.advert_loc_policy, ADVERT_LOC_PREFS);
   EXPECT_EQ(prefs.radio_manual, 0);  // pristine prefs do not latch
+}
+
+// One-shot: CAD goes off on upgrade, `set cad on` after that stays.
+TEST(Defaults, CadOffOnce) {
+  TransportKeyStore tks; RegionMap rm(tks); FILESYSTEM fs;
+  NodePrefs prefs = MakePrefs();
+  prefs.cad_enabled = 1;
+  EXPECT_TRUE(LusoDefaults::applyDefaults(prefs, rm, &fs, "2026.11.1-rc4"));
+  EXPECT_EQ(prefs.cad_enabled, 0);
+  prefs.cad_enabled = 1;
+  EXPECT_TRUE(LusoDefaults::applyDefaults(prefs, rm, &fs, "2026.11.1-rc5"));
+  EXPECT_EQ(prefs.cad_enabled, 1);
+}
+
+// One-shot: any older value becomes auto on upgrade, a value set after that stays.
+TEST(Defaults, InterferenceThresholdAutoOnce) {
+  TransportKeyStore tks; RegionMap rm(tks); FILESYSTEM fs;
+  NodePrefs prefs = MakePrefs();
+  prefs.interference_threshold = 14;
+  EXPECT_TRUE(LusoDefaults::applyDefaults(prefs, rm, &fs, "2026.11.1-rc4"));
+  EXPECT_EQ(prefs.interference_threshold, 255);
+  prefs.interference_threshold = 0;
+  EXPECT_TRUE(LusoDefaults::applyDefaults(prefs, rm, &fs, "2026.11.1-rc5"));
+  EXPECT_EQ(prefs.interference_threshold, 0);
+}
+
+// One-shot: the old FAQ value goes away on upgrade, a value set after that stays.
+TEST(Defaults, AgcResetIntervalClearedOnce) {
+  TransportKeyStore tks; RegionMap rm(tks); FILESYSTEM fs;
+  NodePrefs prefs = MakePrefs();
+  prefs.agc_reset_interval = 1;  // 4 s
+  EXPECT_TRUE(LusoDefaults::applyDefaults(prefs, rm, &fs, "2026.11.1-rc4"));
+  EXPECT_EQ(prefs.agc_reset_interval, 0);
+  prefs.agc_reset_interval = 1;
+  EXPECT_TRUE(LusoDefaults::applyDefaults(prefs, rm, &fs, "2026.11.1-rc5"));
+  EXPECT_EQ(prefs.agc_reset_interval, 1);
 }
 
 // Fix 7535f9fa (audit C-3): the latch bootstrap only runs for prefs that

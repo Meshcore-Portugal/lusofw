@@ -117,6 +117,15 @@ static bool formatRule(const PacketFilter::Rule& rule, char* out, size_t len) {
   snprintf(out, len, "hops=%s rate=%s%s", hops, rate, rule.deny ? ", deny direct" : "");
   return true;
 }
+
+// "off", "deny" or "rate <soft><sep><hard>"
+static void formatUnknown(const PacketFilter::Rule& rule, char sep, char* out, size_t len) {
+  if (rule.hard) {
+    snprintf(out, len, "rate%c%u/%u", sep, rule.soft, rule.hard);
+  } else {
+    snprintf(out, len, "%s", rule.deny ? "deny" : "off");
+  }
+}
 #endif // LUSOFW_PACKET_FILTER
 
 void CommonCLI::loadPrefs(FILESYSTEM* fs) {
@@ -315,14 +324,8 @@ void CommonCLI::handleCommand(uint32_t sender_timestamp, char* command, char* re
         strcpy(reply, "ERR: clock cannot go backwards");
       }
     } else if (memcmp(command, "start ota", 9) == 0) {
-#ifdef WITH_NRF52_WIRELESS_BRIDGE
-      _callbacks->setBridgeState(false);  // release RADIO before SoftDevice takes it over
-#endif
       if (!_board->startOTAUpdate(_prefs->node_name, reply)) {
         strcpy(reply, "Error");
-#ifdef WITH_NRF52_WIRELESS_BRIDGE
-        _callbacks->setBridgeState(_prefs->bridge_enabled);  // OTA did not start, resume bridging
-#endif
       }
     } else if (memcmp(command, "clock", 5) == 0) {
       uint32_t now = getRTCClock()->getCurrentTime();
@@ -392,6 +395,8 @@ void CommonCLI::handleCommand(uint32_t sender_timestamp, char* command, char* re
 #if defined(LUSOFW_PACKET_FILTER)
     } else if (memcmp(command, "filter.defaults", 15) == 0 && (command[15] == 0 || command[15] == ' ')) {
       for (uint8_t i = 0; i < 16; i++) _prefs->type_filter[i] = PacketFilter::Rule();
+      _prefs->filter_unknown = PacketFilter::Rule();
+      _prefs->filter_unknown_strict = 0;
       for (uint8_t i = 0; i < 3; i++) _prefs->flood_max_hash[i] = mesh::MAX_HOPS_PER_HASH_SIZE[i];
       _prefs->filter_period = PacketFilter::Window::DEFAULT_PERIOD_S;
       _prefs->filter_enabled = 0;
@@ -591,6 +596,18 @@ void CommonCLI::handleSetCmd(uint32_t sender_timestamp, char* command, char* rep
       savePrefs();
       strcpy(reply, "OK");
     }
+  } else if (memcmp(config, "discover.neighbors.interval ", 28) == 0) {
+    uint32_t hours;
+    if (strcmp(_callbacks->getRole(), "repeater") != 0) {
+      strcpy(reply, "Error: unsupported");
+    } else if (!StrHelper::parseUInt(&config[28], 0, 168, hours) || (hours > 0 && hours < 6)) {
+      strcpy(reply, "Error: interval range is 6-168 hours");
+    } else {
+      _prefs->discover_interval = (uint8_t)(hours);
+      _callbacks->updateDiscoverTimer();
+      savePrefs();
+      strcpy(reply, "OK");
+    }
   } else if (memcmp(config, "advert.loc ", 11) == 0) {
     if (memcmp(config+11, "none", 4) == 0) {
       _prefs->advert_loc_policy = ADVERT_LOC_NONE;
@@ -727,6 +744,25 @@ void CommonCLI::handleSetCmd(uint32_t sender_timestamp, char* command, char* rep
     } else {
       sprintf(reply, "Error, must be %u-%u seconds", PacketFilter::Window::MIN_PERIOD_S,
               PacketFilter::Window::MAX_PERIOD_S);
+    }
+  } else if (memcmp(config, "filter.unknown", 14) == 0 && (config[14] == ' ' || config[14] == '.')
+             && strcmp(_callbacks->getRole(), "repeater") != 0) {
+    strcpy(reply, "Error: unsupported");
+  } else if (memcmp(config, "filter.unknown.strict ", 22) == 0) {
+    const bool on = strcmp(&config[22], "on") == 0;
+    if (on || strcmp(&config[22], "off") == 0) {
+      _prefs->filter_unknown_strict = on;
+      savePrefs();
+      strcpy(reply, "OK");
+    } else {
+      strcpy(reply, "Error, must be on or off");
+    }
+  } else if (memcmp(config, "filter.unknown ", 15) == 0) {
+    if (PacketFilter::parseUnknown(&config[15], _prefs->filter_unknown)) {
+      savePrefs();
+      strcpy(reply, "OK");
+    } else {
+      strcpy(reply, "Error: filter.unknown off|deny|rate <soft> <hard>");
     }
   } else if (memcmp(config, "filter ", 7) == 0) {
     if (setFilter(_prefs, &config[7], reply)) {
@@ -895,6 +931,12 @@ void CommonCLI::handleGetCmd(uint32_t sender_timestamp, char* command, char* rep
   const char* config = &command[4];
   if (memcmp(config, "allow.read.only", 15) == 0) {
     sprintf(reply, "> %s", _prefs->allow_read_only ? "on" : "off");
+  } else if (memcmp(config, "discover.neighbors.interval", 27) == 0) {
+    if (strcmp(_callbacks->getRole(), "repeater") != 0) {
+      strcpy(reply, "Error: unsupported");
+    } else {
+      sprintf(reply, "> %d", ((uint32_t) _prefs->discover_interval));
+    }
   } else if (memcmp(config, "flood.advert.interval", 21) == 0) {
     sprintf(reply, "> %d", ((uint32_t) _prefs->flood_advert_interval));
   } else if (memcmp(config, "advert.interval", 15) == 0) {
@@ -947,6 +989,16 @@ void CommonCLI::handleGetCmd(uint32_t sender_timestamp, char* command, char* rep
     PacketFilter::stats.format(&reply[2], 158, millis());
   } else if (memcmp(config, "filter.period", 14) == 0) {
     sprintf(reply, "> %u seconds", _prefs->filter_period);
+  } else if (memcmp(config, "filter.unknown", 14) == 0 && strcmp(_callbacks->getRole(), "repeater") != 0) {
+    strcpy(reply, "Error: unsupported");
+  } else if (memcmp(config, "filter.unknown.strict", 21) == 0) {
+    sprintf(reply, "> %s", _prefs->filter_unknown_strict ? "on" : "off");
+  } else if (memcmp(config, "filter.unknown", 14) == 0) {
+    char desc[16];
+    formatUnknown(_prefs->filter_unknown, ' ', desc, sizeof(desc));
+    sprintf(reply, "> %s strict=%s neighbours=%d passed=%lu dropped=%lu", desc,
+            _prefs->filter_unknown_strict ? "on" : "off", _callbacks->getNumNeighbours(),
+            (unsigned long)PacketFilter::stats.unk_passed, (unsigned long)PacketFilter::stats.unk_dropped);
   } else if (memcmp(config, "packet.filter", 13) == 0) {
     sprintf(reply, "> %s", _prefs->filter_enabled ? "on" : "off");
   } else if (memcmp(config, "filter ", 7) == 0) {
@@ -963,6 +1015,11 @@ void CommonCLI::handleGetCmd(uint32_t sender_timestamp, char* command, char* rep
   } else if (memcmp(config, "filter", 6) == 0) {   // list the types with a rule
     int len = snprintf(reply, 160, "> packet.filter=%s period=%us:", _prefs->filter_enabled ? "on" : "off",
                        _prefs->filter_period);
+    if (PacketFilter::isActive(_prefs->filter_unknown)) {
+      char desc[16];
+      formatUnknown(_prefs->filter_unknown, '=', desc, sizeof(desc));
+      len += snprintf(&reply[len], 160 - len, " unknown:%s", desc);
+    }
     for (uint8_t t = 0; t < 16 && len > 0 && len < 150; t++) {
       const PacketFilter::Rule& rule = _prefs->type_filter[t];
       const char* name = PacketFilter::typeName(t);

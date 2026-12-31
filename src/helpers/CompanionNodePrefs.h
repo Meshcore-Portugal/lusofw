@@ -18,6 +18,7 @@
 class NodePrefs : public ConfigSerializer {  // persisted to file
 public:
   float airtime_factor = 0;
+  uint8_t tx_reserve = 10;   // percent of the duty cycle limit that flood forwards can't use
   char node_name[32];
   double node_lat = 0, node_lon = 0;
   float freq = 0;
@@ -63,7 +64,7 @@ public:
   uint8_t default_scope_key[16];
   float tz_offset = 0;
   float adc_multiplier = 0;   // battery ADC multiplier, 0 = board default
-  uint8_t int_thr_mig = 1;  // lusofw: 0 = one-shot int_thr 0 -> auto migration still pending
+  uint8_t int_thr_mig = 2;  // lusofw: radio migrations done. 1 = int_thr 0 -> auto, 2 = 2026.11.1-rc5 reset
 #ifdef ENABLE_WIFI_INTERFACE
   #ifndef WIFI_SSID
     #define WIFI_SSID ""
@@ -108,6 +109,22 @@ public:
 #endif
 #endif
 
+  // [lusofw] One-shot radio defaults: the repeater's 2026.11.1-rc5 step in LusoDefaults, plus 2-byte path hashes.
+  // Returns true if the prefs changed and must be saved.
+  bool migrateRadioDefaults() {
+    if (int_thr_mig >= 2) return false;
+    path_hash_mode = 1;   // 2 bytes
+    cad_enabled = 0;
+#if defined(LUSOFW_RADIO_AUTO_THRESH)
+    interference_threshold = InterferenceAuto::AUTO;
+#endif
+#if defined(USE_SX1262)
+    agc_reset_interval = 0;
+#endif
+    int_thr_mig = 2;
+    return true;
+  }
+
 private:
   class RadioPrefs : public CommonRadioPrefs {
     NodePrefs* _parent;
@@ -124,6 +141,7 @@ private:
       def("fem_txgain", _parent->radio_fem_txgain);
       def("tx", _parent->tx_power_dbm);
       def("af", _parent->airtime_factor);
+      def("af_rsv", _parent->tx_reserve);
       def("rxdelay", _parent->rx_delay_base);
       def("f_txdelay", _parent->tx_delay_factor);
       def("d_txdelay", _parent->direct_tx_delay_factor);
@@ -146,6 +164,8 @@ private:
     void setCodingRate(uint8_t cr) override { _parent->cr = cr; markDirty(); }
     float getAirtimeFactor() const override { return _parent->airtime_factor; }
     void setAirtimeFactor(float af) override { _parent->airtime_factor = af; markDirty(); }
+    uint8_t getTxReserve() const override { return _parent->tx_reserve; }
+    void setTxReserve(uint8_t percent) override { _parent->tx_reserve = percent; markDirty(); }
     bool isCadEnabled() const override { return _parent->cad_enabled; }
     void setCadEnabled(bool en) override { _parent->cad_enabled = en; markDirty(); }
     uint8_t getIntThresh() const override { return _parent->interference_threshold; }

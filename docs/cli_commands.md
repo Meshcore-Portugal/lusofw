@@ -88,6 +88,8 @@ This document provides an overview of CLI commands that can be sent to MeshCore 
 **Usage:**
 - `start ota`
 
+**Note:** On nRF52, the node replies `OK: 0x<target_id>` and reboots into its bootloader after 2 seconds. It leaves the mesh until the update ends or the bootloader times out. OTAFIX has no timeout, so do not send this command to a remote OTAFIX node unless someone is there to update or reset it.
+
 ---
 
 ### Erase/Factory Reset
@@ -106,9 +108,9 @@ This document provides an overview of CLI commands that can be sent to MeshCore 
 **Usage:** 
 - `neighbors`
 
-**Note:** The output of this command is limited to the 8 most recent adverts.
+**Note:** The output of this command is limited to the 8 most recently heard neighbors.
 
-**Note:** Each line is encoded as `{pubkey-prefix}:{timestamp}:{snr*4}`
+**Note:** Each line is encoded as `{pubkey-prefix}:{seconds since last heard}:{snr*4}`. The SNR is a [moving average](lusofw.md#neighbours).
 
 ---
 
@@ -127,6 +129,21 @@ This document provides an overview of CLI commands that can be sent to MeshCore 
 
 **Usage:** 
 - `discover.neighbors`
+
+---
+
+### View or change the neighbor discovery interval
+
+**Usage:**
+- `get discover.neighbors.interval`
+- `set discover.neighbors.interval <hours>`
+
+**Parameters:**
+- `hours`: Interval in hours between automatic `discover.neighbors` requests (6-168), or `0` to disable
+
+**Default:** `0`
+
+**Note:** The first request goes out one interval after boot or after the change. If `filter.unknown` is active, the repeater also sends one 30 to 60 s after boot, whatever the interval. Neighbors expire after 48 hours, so with a longer interval a neighbor that rarely adverts can leave the list between requests.
 
 ---
 
@@ -528,7 +545,7 @@ Refer to the node's manual for the correct settings to use.
 
 ### Routing
 
-**Note:** On every firmware version change, lusofw repeaters reset these settings to their firmware defaults, discarding any user-set values: `advert.interval`, `advert.loc.policy`, `flood.advert.interval`, `loop.detect` and `path.hash.mode`. See [defaults migration](lusofw.md#defaults-migration).
+**Note:** On every firmware version change, lusofw repeaters reset these settings to their firmware defaults, discarding any user-set values: `advert.interval`, `advert.loc.policy`, `flood.advert.interval`, `flood.max`, `flood.max.advert`, `loop.detect` and `path.hash.mode`. The upgrade to 2026.11.1-rc5 also resets `cad`, `int.thresh` and, on SX1262 boards, `agc.reset.interval`, once. Values set after that upgrade stay. See [defaults migration](lusofw.md#defaults-migration).
 
 #### View or change this node's repeat flag
 **Usage:**
@@ -554,7 +571,7 @@ Refer to the node's manual for the correct settings to use.
   - `2`: 3 Byte hash size (16,777,216 unique ids)[21 max flood]
   - `3`: DO NOT USE (Reserved) 
 
-**Default:** `1` on repeaters (reset on every firmware upgrade) and companions, `0` elsewhere
+**Default:** `2` on repeaters (reset on every version change), `1` on companions (set once, when upgrading from a version older than 2026.11.1-rc5), `0` elsewhere
 
 **Note:** the 'path.hash.mode' sets the low-level ID/hash encoding size used when the repeater adverts. This setting has no impact on what packet ID/hash size this repeater forwards, all sizes should be forwarded on firmware >= 1.14. This feature was added in firmware 1.14
 
@@ -639,10 +656,26 @@ Refer to the node's manual for the correct settings to use.
 - `set dutycycle 50` — 50% duty cycle (default)
 - `set dutycycle 10` — 10% duty cycle
 
+The limit applies to the airtime sent in the last hour. A node that uses all of it stops sending until the oldest airtime is more than an hour old.
+
 > **Note:** Added in firmware v1.15.0
 
 **Notes:** Refer to the node's manual for the correct settings to use.
 **Setting a value too high may violate the laws in your country.**
+
+---
+
+#### View or change the duty cycle reserve
+**Usage:**
+- `get dutycycle.reserve`
+- `set dutycycle.reserve <value>`
+
+**Parameters:**
+- `value`: Percentage of the duty cycle limit (0-50)
+
+**Default:** `10`
+
+Flood packets forwarded for other nodes can't use this part of the limit. It stays free for the node's own packets, such as ACKs, replies and adverts, and for direct packets. A higher value means fewer forwarded packets on a busy node. It has no effect with `set dutycycle 100`.
 
 ---
 
@@ -704,7 +737,11 @@ Refer to the node's manual for the correct settings to use.
 **Parameters:**
 - `value`: Interval in seconds rounded down to a multiple of 4 (17 becomes 16). 0 to disable.
 
-**Default:** `0.0`
+**Default:** `0`
+
+**Note:** Repeaters and companions with an SX1262 set this to `0` once, when upgrading from a version older than 2026.11.1-rc5. A value you set after that stays. See [AGC reset](lusofw.md#agc-reset).
+
+While the node receives valid packets it skips the reset, except for one every hour.
 
 ---
 
@@ -766,7 +803,7 @@ Refer to the node's manual for the correct settings to use.
 **Parameters:**
 - `value`: Maximum flood hop count (0-64)
 
-**Default:** `64`
+**Default:** `32` on repeaters (reset on every version change), `64` elsewhere
 
 ---
 
@@ -792,7 +829,7 @@ Refer to the node's manual for the correct settings to use.
 **Parameters:**
 - `value`: Maximum flood hop count (0-64) for an advert packet
 
-**Default:** `8`
+**Default:** `6` on repeaters (reset on every version change), `8` elsewhere
 
 ---
 
@@ -894,6 +931,29 @@ The counters live in RAM: `clear stats` resets them, and so does a reboot.
 
 ---
 
+#### [Preview, unstable] Filter floods from unknown neighbours (repeater)
+**Usage:**
+- `get filter.unknown`
+- `set filter.unknown off`
+- `set filter.unknown deny`
+- `set filter.unknown rate <soft> <hard>`
+- `get filter.unknown.strict`
+- `set filter.unknown.strict <state>`
+
+**Parameters:**
+- `off`: relays them (default)
+- `deny`: never relays a flood whose last hop is not in the neighbour list
+- `rate <soft> <hard>`: one quota for all of them, with the same meaning and period as `set filter <type> rate`
+- `state`: `on` applies the rule even when the neighbour list is empty, for example after a reboot. `off` relays everything until a neighbour is known.
+
+**Default:** `off`, strict `off`
+
+**Build flag:** `LUSOFW_PACKET_FILTER` (on by default)
+
+**Note:** Applies only while `packet.filter` is `on`. Floods heard straight from their sender and direct packets always pass. With `deny` and strict `on`, the repeater relays no floods from other repeaters until it learns a neighbour. `get filter` lists an active rule as `unknown:deny` or `unknown:rate=5/20`. See [Packet filter](packet_filter.md#unknown-neighbours).
+
+---
+
 #### Reset the packet filter to its defaults
 **Usage:**
 - `filter.defaults`
@@ -901,6 +961,7 @@ The counters live in RAM: `clear stats` resets them, and so does a reboot.
 Resets the packet filter at once, with no reboot:
 
 - `packet.filter` `off`
+- `filter.unknown` and `filter.unknown.strict` `off`
 - every type `off`
 - `filter.period` `60`
 - `flood.max.hash1`, `hash2`, `hash3` = `64`, `32`, `21`

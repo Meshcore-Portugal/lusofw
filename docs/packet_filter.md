@@ -1,6 +1,6 @@
 # Packet filter
 
-The packet filter lets a repeater operator choose which packets the repeater relays. You can block a packet type, limit how many hops its floods travel, or limit how many floods are relayed in a given time. You can also limit hops by path hash size.
+The packet filter lets a repeater operator choose which packets the repeater relays. You can block a packet type, limit how many hops its floods travel, or limit how many floods are relayed in a given time. You can also limit hops by path hash size, and limit or block floods that arrive from repeaters it does not know.
 
 The filter starts off and has no rules. Until you change it, the repeater relays packets as it did before.
 
@@ -45,12 +45,17 @@ filter.defaults
 | `set filter <type> rate off` | Removes the rate limit and keeps the hop limit |
 | `set filter <type> off` | Removes the whole rule for the type |
 | `set filter.period <seconds>` | Sets the period for every rate limit, 10 to 3600. The default is 60 |
+| `set filter.unknown deny` | Never relays floods that arrive from an unknown neighbour |
+| `set filter.unknown rate <soft> <hard>` | Limits how many of them are relayed per period |
+| `set filter.unknown off` | Relays them. This is the default |
+| `set filter.unknown.strict on` / `off` | Applies `filter.unknown` even when no neighbour is known. The default is `off` |
 | `set flood.max.hash1 <n>` | Limits hops for floods with 1-byte path hashes, 0 to 64 |
 | `set flood.max.hash2 <n>` | The same for 2-byte hashes, 0 to 32 |
 | `set flood.max.hash3 <n>` | The same for 3-byte hashes, 0 to 21 |
 | `filter.defaults` | Removes all rules and limits, and turns the filter off |
 | `get packet.filter`, `get filter.period`, `get flood.max.hash1` | Shows one setting |
-| `get filter` | Shows the switch, the period and every type that has a rule |
+| `get filter.unknown` | Shows the rule, the number of known neighbours and the counters |
+| `get filter` | Shows the switch, the period, an active `filter.unknown` and every type that has a rule |
 | `get filter <type>` | Shows one rule and its counters |
 | `get filter.stats` | Shows what was dropped and why |
 | `clear stats` | Resets the filter counters, along with the other node statistics |
@@ -66,7 +71,8 @@ The repeater makes these checks before it relays a packet. The first check that 
 3. For floods, `flood.max.hash1`, `hash2` or `hash3`, whichever matches the packet's hash size.
 4. For floods, the region rules, then loop detection.
 5. For flood adverts, the [mobile repeater filter](lusofw.md#mobile-repeater-filter).
-6. If `packet.filter` is `on`, the rule for the packet type. For direct packets this is only `deny`. For floods it is `deny`, then `hops`, then `rate`.
+6. If `packet.filter` is `on`, for floods, `filter.unknown`.
+7. If `packet.filter` is `on`, the rule for the packet type. For direct packets this is only `deny`. For floods it is `deny`, then `hops`, then `rate`.
 
 This order has some practical results:
 
@@ -253,6 +259,49 @@ The repeater then relays 1-byte floods only while fewer than 3 repeaters have re
 
 `flood.max`, `flood.max.unscoped` and `flood.max.advert` still apply, and the lowest limit wins. With `flood.max 10` and `flood.max.hash1 3`, 1-byte floods stop at 3 hops and all others stop at 10.
 
+## Unknown neighbours
+
+> **Preview, unstable.** `filter.unknown` has known problems ([#73](https://github.com/Meshcore-Portugal/lusofw/issues/73), [#74](https://github.com/Meshcore-Portugal/lusofw/issues/74), [#75](https://github.com/Meshcore-Portugal/lusofw/issues/75)), and its commands and behaviour may change in any release. Do not use `deny` on a repeater that others depend on.
+
+```
+set filter.unknown rate 5 20
+set packet.filter on
+
+get filter.unknown
+> rate 5/20 strict=off neighbours=7 passed=41 dropped=6
+```
+
+Each repeater that relays a flood adds its hash to the end of the path, so the last hash names the repeater you heard the packet from. The filter looks for that hash in the neighbour list, the one `neighbors` shows. If it is not there, `deny` drops the packet and `rate` counts it against a limit. `rate` works as described above and uses the same `filter.period`. All unknown neighbours and all packet types share one limit. Packets that `deny` or `hops` drops for their type do not use it, but packets that the type's own `rate` drops do.
+
+This keeps distant repeaters that you hear only now and then from using your airtime.
+
+Two kinds of packet always pass, because they do not say who transmitted them:
+
+- Floods with an empty path. These come straight from their sender, for example a companion next to the repeater.
+- Direct packets. Their path lists only the hops ahead.
+
+If a packet arrives first from an unknown neighbour and is dropped, the repeater still relays a later copy from a known one. It checks each copy again, so `dropped` counts copies.
+
+### When no neighbour is known
+
+The neighbour list is in RAM and is empty after a reboot. What happens then depends on `filter.unknown.strict`:
+
+| `filter.unknown` | `strict off` | `strict on` |
+|---|---|---|
+| `off` | Relayed | Relayed |
+| `rate` | Relayed | Rate limit applied |
+| `deny` | Relayed | Dropped |
+
+With `strict on` and `deny`, the repeater relays no floods from other repeaters until it learns a neighbour. If no neighbour answers, it stays that way.
+
+If `packet.filter` is `on` and `filter.unknown` is not `off`, the repeater sends one `discover.neighbors` request 30 to 60 s after boot. `set discover.neighbors.interval 24` repeats it every 24 hours, which helps if your neighbours rarely advert. Turning the filter on does not send a request, so run `discover.neighbors` yourself.
+
+The list holds repeaters only. A repeater enters it when you hear its advert directly or when it answers `discover.neighbors`, and leaves it after 48 hours of silence. Floods it relays with 2-byte or 3-byte hashes also keep it in the list. Run `neighbors` before you set `deny`, to check that the repeaters you depend on are there. The far end of a bridge counts as a neighbour only after its advert or discovery reply has arrived.
+
+### This is not a security control
+
+Anyone can put any hash in a path. Short hashes also match by accident. With 50 neighbours, about 18% of unknown repeaters using 1-byte hashes pass as known. With 2-byte hashes it is less than 0.1%.
+
 ## Examples
 
 **Block group datagrams.**
@@ -331,6 +380,8 @@ get filter.stats
 | `hash 150/0/0` | Drops by `flood.max.hash1`, `hash2` and `hash3` |
 | `last` | The latest relay drop: type, reason, hop count and age |
 
+`filter.unknown` drops are not in these totals or in the telemetry. They appear in `get filter.unknown`, and in `last` with the reason `unknown`.
+
 If `pace` is high, the bursts are larger than `soft` or the traffic is above the long-term rate. Raise `soft` and `hard` by the same amount to allow larger bursts. Raise only `hard` to allow more traffic over time.
 
 While `packet.filter` is `off`, the type filter counts nothing. The `rx` and `hash` counters still work. A reboot or `clear stats` resets all of them.
@@ -358,6 +409,7 @@ Counters are sent as 4-byte floats, which are exact up to 16,777,216.
 
 - `packet.filter off`
 - no rule for any type
+- `filter.unknown off`, `filter.unknown.strict off`
 - `filter.period 60`
 - `flood.max.hash1 64`, `flood.max.hash2 32`, `flood.max.hash3 21`
 
@@ -376,10 +428,13 @@ A command that fails changes nothing.
 | `Error, must be soft <= hard, 0-255` | Bad or missing `rate` value |
 | `Error, must be 10-3600 seconds` | Bad `filter.period` value |
 | `Error, max 64` (or `32`, `21`) | Bad `flood.max.hash1`, `hash2` or `hash3` value |
+| `Error: filter.unknown off\|deny\|rate <soft> <hard>` | Bad `filter.unknown` value |
+| `Error, must be on or off` | Bad `filter.unknown.strict` value |
+| `Error: unsupported` | `filter.unknown` on a node that is not a repeater |
 | `Error: filter <type> off\|deny [flood\|direct]\|hops <n>\|rate <soft> <hard>\|rate off` | Unknown or missing action |
 
 ## Where it applies
 
-The type filter runs on repeaters. Room servers accept the same commands, but they only apply the `flood.max.hash1/2/3` limits.
+The type filter runs on repeaters. Room servers accept the same commands, except `filter.unknown`, but they only apply the `flood.max.hash1/2/3` limits.
 
 The build flag is `LUSOFW_PACKET_FILTER`, on by default. Without it, the commands do not exist. The code is in `src/lusofw/PacketFilter.h`, and the settings are saved in `prefs.json` under `repeat`.

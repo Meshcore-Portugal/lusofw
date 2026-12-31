@@ -115,6 +115,21 @@ bool CommonRadioPrefs::handleCommand(const char* command, uint32_t sender_timest
     return true;
   }
 
+  if (strcmp(command, "get dutycycle.reserve") == 0) {
+    sprintf(reply, "> %d%%", (uint32_t) getTxReserve());
+    return true;
+  }
+  if (memcmp(command, "set dutycycle.reserve ", 22) == 0) {
+    uint32_t pct;
+    if (!StrHelper::parseUInt(&command[22], 0, 50, pct)) {
+      strcpy(reply, "ERROR: dutycycle.reserve must be 0-50");
+    } else {
+      setTxReserve((uint8_t) pct);
+      strcpy(reply, "OK");
+    }
+    return true;
+  }
+
   if (strcmp(command, "get int.thresh") == 0) {
 #if defined(LUSOFW_RADIO_AUTO_THRESH)
     if (getIntThresh() == 255) {   // InterferenceAuto::AUTO (lusofw/InterferenceAuto.h)
