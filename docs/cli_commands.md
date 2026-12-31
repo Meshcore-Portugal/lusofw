@@ -739,7 +739,7 @@ Flood packets forwarded for other nodes can't use this part of the limit. It sta
 
 **Default:** `0`
 
-**Note:** Repeaters with an SX1262 set this to `0` once, when upgrading from a version older than 2026.11.1-rc5. A value you set after that stays. See [AGC reset](lusofw.md#agc-reset).
+**Note:** Repeaters and companions with an SX1262 set this to `0` once, when upgrading from a version older than 2026.11.1-rc5. A value you set after that stays. See [AGC reset](lusofw.md#agc-reset).
 
 While the node receives valid packets it skips the reset, except for one every hour.
 

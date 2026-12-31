@@ -105,28 +105,41 @@ TEST(CompanionNodePrefs, MissingInterferenceThresholdKeepsDefault) {
 }
 #endif
 
-// int_thr_mig persists, so the one-shot int_thr 0 -> auto migration in
-// DataStore::loadPrefs runs once and a later explicit 0 survives reboots.
-TEST(CompanionNodePrefs, IntThreshMigrationFlagRoundTrip) {
-  NodePrefs saved;
-  saved.interference_threshold = 0;
-  saved.int_thr_mig = 1;
-  CaptureStream output;
-  ASSERT_TRUE(saved.saveSerial(output));
+// Loads prefs the way DataStore::loadPrefs does: a file without the flag counts as 0.
+static bool loadAndMigrate(NodePrefs& prefs, const char* text) {
+  ReplayStream input(text);
+  prefs.int_thr_mig = 0;
+  EXPECT_TRUE(prefs.loadSerial(input));
+  return prefs.migrateRadioDefaults();
+}
 
-  ReplayStream input(output.text().c_str());
-  NodePrefs loaded;
-  loaded.int_thr_mig = 0;
-  loaded.interference_threshold = 7;
-  ASSERT_TRUE(loaded.loadSerial(input));
-  EXPECT_EQ(1, loaded.int_thr_mig);
-  EXPECT_EQ(0, loaded.interference_threshold);
+TEST(CompanionNodePrefs, RadioDefaultsMigrateOnce) {
+  for (const char* text : {"{radio:{cad:1,int_thr:14,agc_int:1}}",                   // before the flag
+                           "{radio:{cad:1,int_thr:0,agc_int:1},int_thr_mig:1}"}) {   // older migration done
+    NodePrefs prefs;
+    EXPECT_TRUE(loadAndMigrate(prefs, text));
+    EXPECT_EQ(0, prefs.cad_enabled);
+#if defined(LUSOFW_RADIO_AUTO_THRESH)
+    EXPECT_EQ(255, prefs.interference_threshold);
+#endif
+#if defined(USE_SX1262)
+    EXPECT_EQ(0, prefs.agc_reset_interval);
+#else
+    EXPECT_EQ(1, prefs.agc_reset_interval);   // other radios keep the saved value
+#endif
 
-  ReplayStream legacy("{radio:{int_thr:0}}");  // prefs from before the flag
-  NodePrefs old;
-  old.int_thr_mig = 0;
-  ASSERT_TRUE(old.loadSerial(legacy));
-  EXPECT_EQ(0, old.int_thr_mig);
+    // Values set after the migration survive a reboot.
+    prefs.cad_enabled = 1;
+    prefs.interference_threshold = 0;
+    prefs.agc_reset_interval = 2;
+    CaptureStream output;
+    ASSERT_TRUE(prefs.saveSerial(output));
+    NodePrefs again;
+    EXPECT_FALSE(loadAndMigrate(again, output.text().c_str()));
+    EXPECT_EQ(1, again.cad_enabled);
+    EXPECT_EQ(0, again.interference_threshold);
+    EXPECT_EQ(2, again.agc_reset_interval);
+  }
 }
 
 int main(int argc, char** argv) {

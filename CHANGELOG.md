@@ -34,6 +34,7 @@ main@a2921870ce519bc05db29e1a8aa6d717ba19624c
 - REPETIDOR: Cada actualização passa a definir `path.hash.mode` a `2` (hashes de caminho de 3 bytes, antes 2), `flood.max` a `32` (antes 64) e `flood.max.advert` a `6` (antes 8). Um valor definido manualmente mantém-se até à actualização seguinte.
 - REPETIDOR: A actualização desliga o `cad` uma única vez. Se o ligar depois da actualização, mantém-se ligado.
 - REPETIDOR: A actualização define `int.thresh` a `auto` uma única vez e substitui qualquer valor guardado, incluindo `0`. Um valor definido depois da actualização mantém-se.
+- CLIENTE: A actualização aplica uma única vez as mesmas predefinições de rádio do repetidor: desliga o `cad`, define `int.thresh` a `auto` e, nas placas SX1262, repõe `agc.reset.interval` a `0`. Substitui qualquer valor guardado, incluindo um `int.thresh` a `0`. Um valor definido depois da actualização mantém-se.
 
 ### Correcções
 - RÁDIO: O reset do AGC deixa de poder parar o nó durante cerca de 9 s. O firmware podia acordar o rádio cedo demais depois do sleep, e cada comando seguinte esperava 1 s. Após essa paragem, a correcção do bloqueio do AGC no SX1262 também se perdia até ao reset seguinte. O problema afectava os rádios SX126x, LLCC68 e STM32WL com `agc.reset.interval` ou com `temp.recal`, que está activo por omissão. Com o pior atraso forçado num ProMicro e num T114, o nó parou em 6/6 resets antes da correcção e em 0/300 depois dela. Portado do PR [meshcore-dev/MeshCore#4068](https://github.com/meshcore-dev/MeshCore/pull/4068).
@@ -56,10 +57,8 @@ main@a2921870ce519bc05db29e1a8aa6d717ba19624c
 - CLI: `set dutycycle` aceita apenas 10-100%. No reinício, o firmware limitava sem aviso os valores abaixo de 10% a 10% (`af` 9). A 1%, os pacotes expiravam na fila (60 s) antes de poderem ser enviados.
 - REPETIDOR: A migração de 2026.9.1 passa a ligar o RX boosted gain também nas placas SX1262 e SX1268 em que era ignorada: Xiao S3, Tenstar C3, Nibble Zero Connect, R1 Neo, Heltec MeshPocket V2, GAT562, LilyGo T-Beam 1W, Generic E22 e Meshadventurer. Os nós que já correm a 2026.9.1 ou posterior mantêm o valor guardado.
 - REPETIDOR: Numa instalação nova, o tier 3 é aplicado depois da migração de predefinições. Antes, a migração de 2026.7.1 repunha os atrasos do upstream e o `get tier` reportava `3` com valores errados. Os nós já afectados são corrigidos automaticamente no arranque, de acordo com o tier guardado.
-- CLIENTE: A migração de `int.thresh` de `0` para `auto` corre apenas uma vez (flag `int_thr_mig` nos prefs). Antes corria em cada arranque e um `0` explícito nunca ficava guardado.
 - CLIENTE: Repostos os hashes de caminho de 2 bytes (`path_hash_mode=1`) como predefinição em instalações novas, conforme anunciado na 2026.7.1. A predefinição perdeu-se na reescrita dos prefs do companion. Os companions com prefs guardados mantêm o valor actual.
 - LILYGO T-LORA V2.1-1.6: Removido o botão de utilizador (`PIN_USER_BTN`, GPIO0), inexistente nesta placa. Um GPIO0 flutuante podia ser lido como pressão longa e desligar o repetidor (`Powering Off`) logo após o arranque.
-- CLIENTE: Migração do limiar de interferência RSSI para modo automático (`AUTO`) ao carregar preferências com valor `0` quando `LUSOFW_RADIO_AUTO_THRESH` está activo.
 
 #### Build e Configuração
 

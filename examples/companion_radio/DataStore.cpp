@@ -1,8 +1,5 @@
 #include <Arduino.h>
 #include "DataStore.h"
-#if defined(LUSOFW_RADIO_AUTO_THRESH)
-#include "lusofw/InterferenceAuto.h"
-#endif
 
 #if defined(EXTRAFS) || defined(QSPIFLASH)
   #define MAX_BLOBRECS 100
@@ -199,14 +196,7 @@ void DataStore::loadPrefs(NodePrefs& prefs) {
       prefs.int_thr_mig = 0;                  // stays 0 if the file predates the flag
       bool loaded = prefs.loadSerial(file);   // new Serial prefs
       file.close();
-#if defined(LUSOFW_RADIO_AUTO_THRESH)
-      // One-shot: a 0 from older prefs becomes auto; a 0 set after that stays.
-      if (loaded && !prefs.int_thr_mig) {
-        if (prefs.interference_threshold == 0) prefs.interference_threshold = InterferenceAuto::AUTO;
-        prefs.int_thr_mig = 1;
-        savePrefs(prefs);
-      }
-#endif
+      if (loaded && prefs.migrateRadioDefaults()) savePrefs(prefs);
     }
   } else if (_fs->exists("/new_prefs")) {
     loadPrefsInt("/new_prefs", prefs);

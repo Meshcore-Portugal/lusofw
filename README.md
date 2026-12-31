@@ -27,9 +27,9 @@ Compared with the upstream MeshCore release that lusofw is based on. Values are 
 | [`path.hash.mode`](docs/lusofw.md#path-hashes) | `0` (1 byte) | repeater: `2` (3 bytes). Companion: `1` (2 bytes) | repeater, companion | repeater: every upgrade. Companion: fresh install |
 | [`flood.max`](docs/lusofw.md#defaults-migration) | `64` | `32` | repeater | every upgrade |
 | [`flood.max.advert`](docs/lusofw.md#defaults-migration) | `8` | `6` | repeater | every upgrade |
-| [`int.thresh`](docs/lusofw.md#interference-threshold-auto-mode) | `0` (off) | `auto` (6 dB over the median floor). On repeaters, replaces any older saved value | repeater, companion | once |
-| [`cad`](docs/lusofw.md#defaults-migration) | `off` | `off`; clears an older saved value | repeater | once |
-| [`agc.reset.interval`](docs/lusofw.md#agc-reset) | `0` (off) | `0`; clears an older saved value | repeater, SX1262 boards | once |
+| [`int.thresh`](docs/lusofw.md#interference-threshold-auto-mode) | `0` (off) | `auto` (6 dB over the median floor). Replaces any older saved value | repeater, companion | once |
+| [`cad`](docs/lusofw.md#defaults-migration) | `off` | `off`; clears an older saved value | repeater, companion | once |
+| [`agc.reset.interval`](docs/lusofw.md#agc-reset) | `0` (off) | `0`; clears an older saved value | repeater, companion (SX1262 boards) | once |
 | [`af` / duty cycle](docs/lusofw.md#radio-regulation) | `1.0` (50%) | `9.0` (10%) when located in Europe | repeater | until set by hand |
 | [`tx` power](docs/lusofw.md#radio-regulation) | board default | capped at 27, 14 or 10 dBm by EU sub-band | repeater | until set by hand |
 | [`txdelay` / `rxdelay` / `direct.txdelay`](docs/lusofw.md#repeater-tiers) | 0.5 / 0.0 / 0.3 | tier 3: 0.3 / 3.0 / 0.1 for nodes with no stored tier | repeater | every boot |

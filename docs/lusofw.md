@@ -35,7 +35,7 @@ These are one-shot migrations. They run once, when upgrading from an older versi
 | 2026.9.1 | RX boosted gain turned on (SX1262/SX1268). The legacy `#portugal` region is removed. |
 | 2026.11.1-rc5 | `cad` turned off. `int.thresh` set to `auto` (255), replacing any saved value. `agc.reset.interval` set to `0` on SX1262 boards (see [AGC reset](#agc-reset)). |
 
-The companion firmware runs its own one-shot migration: the first time it loads prefs saved before this flag existed, an `int_thr` of `0` becomes `auto`. It then records `int_thr_mig` in the prefs, so a `0` set later stays off.
+The companion firmware does not store its version in `/lusofw`, but it applies the radio changes of the 2026.11.1-rc5 row once, the first time it loads older prefs. The code is `migrateRadioDefaults()` in `src/helpers/CompanionNodePrefs.h`. It then saves `int_thr_mig:2` in the prefs, so values you set later stay. The other settings in the tables above do not change on a companion.
 
 ## Repeater tiers
 
@@ -149,7 +149,7 @@ Build flag: `LUSOFW_RADIO_AUTO_THRESH`. Code: `src/lusofw/InterferenceAuto.h`. A
 
 `set int.thresh 255` or `set int.thresh auto` (shown as `auto`) sets the RSSI listen-before-talk threshold to 6 dB above the noise floor. Earlier builds used a table by spreading factor (8 to 16 dB). On the bench the floor jitter is the same at every SF, about 1 dB either side, so the table only made the check less sensitive at high SF. On an idle channel the samples stay within 2 dB of the floor, so 6 dB gave no false busy verdicts on the bench.
 
-Upstream's companion firmware stores `int.thresh` with a default of `0` (off). lusofw applies it and defaults it to `auto`. Repeaters get `auto` once, through the [2026.11.1-rc5 migration](#defaults-migration), which replaces any saved value. Room server and sensor keep upstream's default of `0` but accept `255`.
+Upstream's companion firmware stores `int.thresh` with a default of `0` (off). lusofw applies it and defaults it to `auto`. Repeaters and companions get `auto` once, through the [2026.11.1-rc5 migration](#defaults-migration), which replaces any saved value. Room server and sensor keep upstream's default of `0` but accept `255`.
 
 ### Busy-channel timeout
 
