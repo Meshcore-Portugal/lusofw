@@ -752,7 +752,7 @@ For a board with another bootloader, use the nRF DFU app. The steps below work o
 
 
 #### 7.1.1 Q: Can I update Seeed Studio Wio Tracker L1 Pro using OTA?
-**A:** Yes. Install the GDFU target bootloader for the Wio Tracker L1, then hold the DFU button while you reset the board to enter radio DFU. From there, follow the GDFU steps in [7.3](#73-q-is-there-a-way-to-lower-the-chance-of-a-failed-ota-device-firmware-update-dfu). GDFU for this board is build-tested only, so keep USB access for the first update.
+**A:** Yes. Install the GDFU target bootloader for the Wio Tracker L1, then hold the DFU button while you reset the board to enter radio DFU. From there, follow the GDFU steps in [7.3](#73-q-is-there-a-way-to-lower-the-chance-of-a-failed-ota-device-firmware-update-dfu).
 
 ### 7.2. Q: How to update ESP32-based devices over the air?
 **A:** For ESP32-based devices (e.g. Heltec V3):
@@ -774,8 +774,9 @@ For a board with another bootloader, use the nRF DFU app. The steps below work o
 3. Log in to the repeater as admin and send `start ota`. LusoFW replies `OK: 0x<target_id>` and restarts into the bootloader. Check with `get bootloader.ver` first that the version starts with `gdfu-`.
 4. In the GDFU app, connect to the proxy, select the matching band and discover targets. Choose the board with that ID and send the ZIP firmware.
 
-GDFU has target images for these boards. Only the T114 is hardware-tested. The others are build-tested, so try the first update with USB access to the board.
+GDFU has hardware-tested target images for these boards:
 
+- Heltec Automation Mesh Node T096 (868 and 915 MHz only)
 - Heltec Automation Mesh Node T114 / HT-nRF5262
 - Nologo ProMicro NRF52840 (aka SuperMini NRF52840)
 - RAK3401 and RAK4631
@@ -783,10 +784,9 @@ GDFU has target images for these boards. Only the T114 is hardware-tested. The o
 - Seeed Studio Wio Tracker L1
 - Seeed Studio XIAO nRF52840 BLE and BLE Sense
 
-GDFU needs an SX1262 radio, so it does not support the SenseCAP Card Tracker T1000-E. That board can use the [OTAFIX bootloader](https://github.com/oltaco/Adafruit_nRF52_Bootloader_OTAFIX), which updates over Bluetooth.
-- Seeed Studio XIAO nRF52840 BLE SENSE
-- RAK 4631
-- RAK WisMesh Tag (new 28/11/2025)
+GDFU also supports the SenseCAP Card Tracker T1000-E, but only with the [Companion Bootloader](https://github.com/jbrazio/gdfu-bootloader#companion-bootloader) and only on 868 and 915 MHz. It turns the T1000-E into a proxy that updates other boards. The T1000-E cannot receive its own firmware over the GDFU radio link, so update it over USB.
+
+To update a T1000-E over Bluetooth, or a board that is not listed here, check the [OTAFIX bootloader](https://github.com/oltaco/Adafruit_nRF52_Bootloader_OTAFIX). A board runs one bootloader at a time, so a T1000-E with OTAFIX cannot be a GDFU proxy.
 
 ### 7.4. Q: Are the MeshCore logo and font available?
 **A:** Yes, it is on the MeshCore GitHub repo here: <https://github.com/meshcore-dev/MeshCore/tree/main/logo>
